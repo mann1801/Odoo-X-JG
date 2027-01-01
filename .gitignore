@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# React / Node
+node_modules/
+dist/
+
+# Secrets and local settings: never commit these
+.env
+*.local
+
+# Computer and editor files
+.DS_Store
+.vscode/
+.idea/
