@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 
 const links = [
   { to: '/', label: 'Enquiries' },
@@ -25,9 +25,10 @@ function SideMenu() {
           </NavLink>
         ))}
       </div>
-      <a className="back-to-odoo" href="/odoo">
-        Open Odoo
-      </a>
+      <div className="side-footer">
+        <strong>Front Desk</strong>
+        <Link to="/login">Log out</Link>
+      </div>
     </nav>
   )
 }

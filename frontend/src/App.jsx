@@ -8,6 +8,7 @@ import Bookings from './pages/Bookings.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Enquiries from './pages/Enquiries.jsx'
 import HealthCard from './pages/HealthCard.jsx'
+import Login from './pages/Login.jsx'
 import Pets from './pages/Pets.jsx'
 import Styles from './pages/Styles.jsx'
 import Visit from './pages/Visit.jsx'
@@ -21,7 +22,8 @@ function App() {
           <Route path="/" element={<Enquiries />} />
           <Route path="/booking-details/:enquiryId" element={<BookingDetails />} />
           <Route path="/bookings" element={<Bookings />} />
-          <Route path="/appointments" element={<Appointments />} />
+          <Route path="/login" element={<Login />} />
+        <Route path="/appointments" element={<Appointments />} />
           <Route path="/visit" element={<Visit />} />
           <Route path="/boarding" element={<Boarding />} />
           <Route path="/bills" element={<Bill />} />

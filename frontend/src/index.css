@@ -122,6 +122,32 @@ a {
   color: #b5d0c7;
 }
 
+.side-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px 0;
+  border-top: 1px solid #2c6156;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.side-footer strong {
+  color: #fff;
+  font-weight: 700;
+}
+
+.side-footer a {
+  width: fit-content;
+  color: #b5d0c7;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.side-footer a:hover {
+  color: #fff;
+}
+
 .page {
   flex: 1;
   min-width: 0;
