@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import EnquiryFields from '../components/EnquiryFields.jsx'
 import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import Pager from '../components/Pager.jsx'
+import SearchField from '../components/SearchField.jsx'
 import { emptyEnquiry, SOURCES, STATUSES, toValues } from '../enquiry.js'
 import useAction from '../hooks/useAction.js'
 import useLoad from '../hooks/useLoad.js'
@@ -12,21 +14,25 @@ import './Enquiries.css'
 const filters = { all: 'All', ...STATUSES }
 
 function Enquiries() {
-  const { data, error, reload } = useLoad(() =>
-    Promise.all([call('crm.lead', 'enquiries'), call('pashu.app', 'options')]),
-  )
-  const [enquiries = [], options = []] = data || []
   const [activeFilter, setActiveFilter] = useState('all')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const { data, error, reload } = useLoad(
+    () => call('crm.lead', 'find_enquiries', [search, activeFilter, page]),
+    `${activeFilter} ${page} ${search.trim()}`,
+    { keep: true },
+  )
+  const options = useLoad(() => call('pashu.app', 'options'))
   const [form, setForm] = useState(null) // null while the form is closed
   const saving = useAction()
-
-  const inFilter = (filter) => enquiries.filter((enquiry) => filter === 'all' || enquiry.status === filter)
 
   function saveEnquiry(event) {
     event.preventDefault()
     saving.run(async () => {
       await call('crm.lead', 'save_enquiry', [toValues(form)])
       setActiveFilter('all')
+      setSearch('')
+      setPage(1)
       setForm(null)
       reload()
     })
@@ -47,10 +53,19 @@ function Enquiries() {
         </>
       }
     >
-      <Messages error={error} isReady={Boolean(data)} />
+      <Messages error={error || options.error} isReady={Boolean(data)} />
       {data && (
         <div className={`enquiries-content${form ? ' has-form' : ''}`}>
           <section className="card enquiry-list-card" aria-label="Enquiry list">
+            <div className="enquiry-search">
+              <SearchField
+                value={search}
+                onChange={(text) => {
+                  setSearch(text)
+                  setPage(1)
+                }}
+              />
+            </div>
             <div className="enquiry-filters" role="group" aria-label="Filter enquiries">
               {Object.entries(filters).map(([filter, label]) => (
                 <button
@@ -58,9 +73,12 @@ function Enquiries() {
                   key={filter}
                   className={`enquiry-filter${activeFilter === filter ? ' is-active' : ''}`}
                   aria-pressed={activeFilter === filter}
-                  onClick={() => setActiveFilter(filter)}
+                  onClick={() => {
+                    setActiveFilter(filter)
+                    setPage(1)
+                  }}
                 >
-                  {label} ({inFilter(filter).length})
+                  {label} ({data.counts[filter]})
                 </button>
               ))}
             </div>
@@ -76,7 +94,7 @@ function Enquiries() {
                   </tr>
                 </thead>
                 <tbody>
-                  {inFilter(activeFilter).map((enquiry) => (
+                  {data.rows.map((enquiry) => (
                     <tr key={enquiry.id}>
                       <td>
                         <Link className="owner-link" to={`/booking-details/${enquiry.id}`}>
@@ -97,16 +115,17 @@ function Enquiries() {
                       </td>
                     </tr>
                   ))}
-                  {inFilter(activeFilter).length === 0 && (
+                  {data.rows.length === 0 && (
                     <tr>
                       <td colSpan="5" className="empty-enquiries">
-                        No enquiries in this filter.
+                        {search.trim() ? `No enquiries match “${search.trim()}”.` : 'No enquiries in this filter.'}
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
+            <Pager {...data} onPage={setPage} />
           </section>
 
           {form && (
@@ -114,7 +133,7 @@ function Enquiries() {
               <h2>New enquiry</h2>
               <form className="enquiry-form" onSubmit={saveEnquiry}>
                 <div className="enquiry-form-grid">
-                  <EnquiryFields form={form} onChange={setForm} options={options} />
+                  <EnquiryFields form={form} onChange={setForm} options={options.data || []} />
                 </div>
                 <label className="field">
                   Notes

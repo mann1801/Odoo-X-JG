@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import Pager from '../components/Pager.jsx'
 import { addDays, longDay, money, today } from '../format.js'
 import useLoad from '../hooks/useLoad.js'
+import usePages from '../hooks/usePages.js'
 import { call } from '../odoo.js'
 import './Dashboard.css'
 
@@ -39,6 +41,8 @@ function Dashboard() {
     { keep: true },
   )
   const alerts = useLoad(() => call('pashu.dashboard', 'alerts'))
+  const attention = usePages(alerts.data, 6)
+  const owing = usePages(numbers?.who_owes, 5)
   const services = numbers?.income_by_service || []
   const highest = Math.max(...services.map((item) => item.income), 1)
 
@@ -98,7 +102,7 @@ function Dashboard() {
             <section className="card dash-card" aria-label="Needs attention">
               <h2>Needs attention</h2>
               <div className="dash-alerts">
-                {alerts.data?.map((alert) => (
+                {attention.shown.map((alert) => (
                   <div
                     key={`${alert.kind} ${alert.ids}`}
                     className={`notice ${alert.level === 'urgent' ? 'bad' : 'warn'} dash-alert`}
@@ -108,6 +112,7 @@ function Dashboard() {
                 ))}
                 {alerts.data?.length === 0 && <p className="muted">Nothing today.</p>}
               </div>
+              <Pager {...attention.pager} label="Pages of alerts" />
             </section>
           </div>
 
@@ -126,7 +131,7 @@ function Dashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {numbers.who_owes.map((row) => (
+                    {owing.shown.map((row) => (
                       <tr key={row.bill_id}>
                         <th scope="row">
                           <Link to={`/bills/${row.bill_id}`}>{row.owner}</Link>
@@ -143,6 +148,7 @@ function Dashboard() {
                   </tbody>
                 </table>
               </div>
+              <Pager {...owing.pager} label="Pages of unpaid bills" />
             </section>
 
             <section className="card dash-card" aria-label="Best-selling products">

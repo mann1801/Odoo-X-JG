@@ -67,3 +67,13 @@ class TestStockNotices(ApiCase):
             for function in (stock.levels, stock.notices, lambda s=stock: s.set_limits(self.medicine.id, 1, 5)):
                 with self.subTest(user.name), self.assertRaises(AccessError):
                     function()
+
+    def test_odoo_keeps_the_limits(self):
+        office = self.env['product.product'].create({'name': "Chair", 'type': 'consu', 'is_storable': True})
+        rules = self.env['stock.warehouse.orderpoint'].create([{
+            'product_id': product.id, 'warehouse_id': self.warehouse.id, 'company_id': self.clinic.id, 'trigger': 'manual',
+            'location_id': self.warehouse.lot_stock_id.id, 'product_min_qty': low, 'product_max_qty': 30,
+        } for product, low in ((self.medicine, 5), (office, 0))])
+        self.env['stock.warehouse.orderpoint']._unlink_processed_orderpoints()
+        self.assertEqual(rules.exists().product_id, self.medicine, "Odoo may still clean up its own rules")
+        self.assertEqual((self.row()['low'], self.row()['high']), (5, 30))

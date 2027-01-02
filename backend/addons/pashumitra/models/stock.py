@@ -128,3 +128,17 @@ class StockMove(models.Model):
         if products:
             self.env['pashu.stock']._update_activities(products)
         return moves
+
+
+class StockWarehouseOrderpoint(models.Model):
+    _inherit = 'stock.warehouse.orderpoint'
+
+    @api.autovacuum
+    def _unlink_processed_orderpoints(self):
+        """Odoo deletes the rules it made itself once there is enough stock. The clinic's limits must stay."""
+        others = self.with_context(active_test=False).search([
+            ('create_uid', '=', SUPERUSER_ID), ('trigger', '=', 'manual'),
+            ('product_id.clinic_type', 'not in', STOCK_TYPES)])
+        if self:
+            others &= self
+        return super(StockWarehouseOrderpoint, others)._unlink_processed_orderpoints() if others else others

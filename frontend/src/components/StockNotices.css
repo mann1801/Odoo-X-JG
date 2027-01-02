@@ -30,3 +30,8 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Room to scroll the page buttons above the notification */
+.layout:has(.stock-notices) .page:has(.pager):not(:has(.appt-layout)) {
+  padding-bottom: 230px;
+}

@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import Pager from '../components/Pager.jsx'
+import SearchField from '../components/SearchField.jsx'
 import { capital, shortDay } from '../format.js'
 import useLoad from '../hooks/useLoad.js'
 import { call } from '../odoo.js'
@@ -14,16 +17,26 @@ const linkTo = ({ kind, id, day }) =>
   })[kind]
 
 function Bookings() {
-  const { data, error } = useLoad(() => call('crm.lead', 'enquiries'))
-  const bookings = (data || [])
-    .filter((enquiry) => enquiry.booking)
-    .sort((a, b) => b.booking.day.localeCompare(a.booking.day))
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const { data, error } = useLoad(
+    () => call('crm.lead', 'find_enquiries', [search, 'booked', page], { by_day: true }),
+    `${page} ${search.trim()}`,
+    { keep: true },
+  )
 
   return (
     <Page title="Bookings" subtitle="Enquiries converted to bookings">
       <Messages error={error} isReady={Boolean(data)} />
       {data && (
         <section className="card">
+          <SearchField
+            value={search}
+            onChange={(text) => {
+              setSearch(text)
+              setPage(1)
+            }}
+          />
           <div className="table-scroll">
             <table>
               <thead>
@@ -37,7 +50,7 @@ function Bookings() {
                 </tr>
               </thead>
               <tbody>
-                {bookings.map(({ booking, ...enquiry }) => (
+                {data.rows.map(({ booking, ...enquiry }) => (
                   <tr key={enquiry.id}>
                     <td>
                       <Link to={`/booking-details/${enquiry.id}`}>{enquiry.contact_name}</Link>
@@ -60,14 +73,15 @@ function Bookings() {
                     </td>
                   </tr>
                 ))}
-                {bookings.length === 0 && (
+                {data.rows.length === 0 && (
                   <tr>
-                    <td colSpan="6">No bookings yet.</td>
+                    <td colSpan="6">{search.trim() ? `No bookings match “${search.trim()}”.` : 'No bookings yet.'}</td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
+          <Pager {...data} onPage={setPage} />
         </section>
       )}
     </Page>

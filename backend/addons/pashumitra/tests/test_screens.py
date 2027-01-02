@@ -71,7 +71,7 @@ class TestScreens(ApiCase):
         summary = next(row for row in bills['bills'] if row['id'] == bill['id'])
         self.assertEqual((summary['state'], summary['due'], summary['pets']), ('paid', 0, "Flow"))
         self.assertTrue(self.env['crm.lead'].browse(enquiry['id']).stage_id.is_won)
-        listed = next(row for row in self.env['crm.lead'].with_user(self.desk).enquiries() if row['id'] == enquiry['id'])
+        listed = next(row for row in self.env['crm.lead'].with_user(self.desk).find_enquiries()['rows'] if row['id'] == enquiry['id'])
         self.assertEqual(listed['booking']['bill_id'], bill['id'])
         json.dumps([bills, listed])
 
@@ -130,7 +130,7 @@ class TestScreens(ApiCase):
         with self.assertRaisesRegex(UserError, "how they contacted us"):
             self.save(contact_name="")
         with self.assertRaises(AccessError):
-            self.env['crm.lead'].with_user(self.vet_user).enquiries()
+            self.env['crm.lead'].with_user(self.vet_user).find_enquiries()
 
     def test_anxious_pet_from_an_enquiry_needs_a_senior(self):
         slot = self.slot(self.grooming, temperament='anxious')
