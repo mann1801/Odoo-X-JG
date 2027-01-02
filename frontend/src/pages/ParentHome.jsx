@@ -1,8 +1,10 @@
 import { Link, useLocation } from 'react-router-dom'
 import Messages from '../components/Messages.jsx'
+import Pager from '../components/Pager.jsx'
 import useSession from '../context/useSession.js'
 import { capital, longDay, shortDay } from '../format.js'
 import useLoad from '../hooks/useLoad.js'
+import usePages from '../hooks/usePages.js'
 import { call } from '../odoo.js'
 import './Parent.css'
 
@@ -48,6 +50,7 @@ function ParentHome() {
   const { user, logOut } = useSession()
   const saved = useLocation().state?.saved // set after booking or moving
   const { data, error } = useLoad(() => call('pashu.parent', 'home'))
+  const { shown, pager } = usePages(data?.appointments, 5)
 
   return (
     <div className="parent">
@@ -79,7 +82,7 @@ function ParentHome() {
             ))}
             <section className="card">
               <h2>Your appointments</h2>
-              {data.appointments.map((appointment) => (
+              {shown.map((appointment) => (
                 <div className="parent-row" key={appointment.id}>
                   <div>
                     <strong>
@@ -98,6 +101,7 @@ function ParentHome() {
                   )}
                 </div>
               ))}
+              <Pager {...pager} />
               <p className="muted">
                 {data.appointments.length ? 'To cancel an appointment, call the clinic.' : 'Nothing booked yet.'}
               </p>

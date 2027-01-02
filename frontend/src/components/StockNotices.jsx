@@ -51,7 +51,7 @@ function StockNotices() {
           Close
         </button>
       </div>
-      {fresh.slice(0, 4).map((notice) => (
+      {fresh.slice(0, 2).map((notice) => (
         <p key={keyOf(notice)}>
           <span className={`chip ${notice.status === 'low' ? 'bad' : 'warn'}`}>
             {notice.status === 'low' ? 'Low' : 'High'}
@@ -59,7 +59,7 @@ function StockNotices() {
           {notice.message}
         </p>
       ))}
-      <Link to="/stock">{fresh.length > 4 ? `See all ${fresh.length}` : 'Open stock'}</Link>
+      <Link to="/stock">{fresh.length > 2 ? `See all ${fresh.length}` : 'Open stock'}</Link>
     </div>
   )
 }

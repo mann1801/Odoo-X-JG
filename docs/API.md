@@ -46,11 +46,12 @@ try {
 |---|---|---|---|
 | Every screen | `pashu.app` | `who_am_i` | The logged-in user and their roles |
 | Every screen | `pashu.app` | `options` | What the clinic sells, with prices and stock |
-| Enquiries | `crm.lead` | `enquiries`, `get_enquiry` | All enquiries, or one, with the booking |
+| Enquiries | `crm.lead` | `find_enquiries`, `get_enquiry` | A page of enquiries, or one, with the booking |
 | Enquiries | `crm.lead` | `save_enquiry` | Adds or changes an enquiry |
 | Enquiries | `crm.lead` | `book` | Makes the owner, the pet and the booking together |
 | Enquiries | `crm.lead` | `convert` | Makes the owner and pet from an enquiry |
 | Appointments | `pashu.appointment` | `free_slots` | One day's schedule and free times |
+| Appointments | `pashu.appointment` | `find_appointments` | Appointments on any day, by phone number or name |
 | Appointments | `pashu.appointment` | `emergency_options`, `book_emergency` | The quickest vet for an emergency, and checking it in |
 | Appointments | `pashu.appointment` | `leave_conflicts` | Bookings to move because staff are on leave |
 | Reminders | `pashu.reminder` | `reminders` | Parents to remind now, with the message to send |
@@ -58,6 +59,7 @@ try {
 | Vet visit | `pashu.appointment` | `vet_day` | The consultations of one day |
 | Vet visit | `pashu.visit` | `open_visit` | Everything the vet needs for one appointment |
 | Vet visit | `pashu.visit` | `save_visit` | Saves notes, medicines and vaccines |
+| Pets | `pashu.pet` | `find_pets` | A page of pets, by phone number, pet, owner or breed |
 | Pets | `pashu.pet` | `health_card` | Everything about one pet |
 | Pets | `pashu.pet` | `save_photo` | Adds or changes the pet's photo |
 | Pets | `pashu.pet` | `add_certificate`, `remove_certificate` | Vaccination certificates |
@@ -81,18 +83,29 @@ try {
 | Pet parent | `pashu.parent` | `free_times` | Free times of one day for their pet |
 | Pet parent | `pashu.parent` | `book`, `move` | Books a free time, or moves an appointment |
 
+## Pages and search
+
+`find_enquiries`, `find_appointments`, `find_pets` and `get_bills` return 10 rows at a time, with `page`, `pages`,
+`total` and `size`. Show `<Pager {...data} onPage={setPage} />` under the list. For a short list that is already loaded,
+use `usePages(rows, 10)`.
+
+A search with only digits, spaces, `+` and `-` looks for a phone number: `9876543210`, `+91 98765 43210` and `43210` all
+find `+91 98765 43210`. Any other text looks for the pet's or the owner's name.
+
 ## Enquiries
 
-### `enquiries`, `save_enquiry` and `book`
+### `find_enquiries`, `save_enquiry` and `book`
 
 ```js
-const all = await call('crm.lead', 'enquiries')
+const { rows, counts, page, pages, total } = await call('crm.lead', 'find_enquiries', ['98765 43210', 'new', 1])
 const enquiry = await call('crm.lead', 'save_enquiry', [values])            // add
 await call('crm.lead', 'save_enquiry', [values, enquiry.id])                // change
 await call('crm.lead', 'book', [[enquiry.id]], { start: slot.start, staff_id: staff.id, room_id: slot.room_id })
 await call('crm.lead', 'book', [[enquiry.id]], { check_in: '2027-01-04', nights: 3, kennel_id: 5, diet: 'Boiled rice' })
 ```
 
+- **`find_enquiries`** takes the search text, a status (`all`, `new`, `booked` or `lost`) and a page. `counts` has the
+  number for each status. With `{ by_day: true }` the latest booking is first. See [Pages and search](#pages-and-search).
 - **`book`** makes the owner, the pet and the booking together. If the slot was just taken, nothing is saved.
 - A Wellness Plan or a Starter Pack has no date, so `book` without arguments makes its bill.
 - **Lost:** `call('crm.lead', 'action_set_lost', [[id]])`. **Reopen:** `call('crm.lead', 'action_unarchive', [[id]])`.
@@ -393,7 +406,7 @@ await call('sale.order', 'pay', [[billId]], { method: 'cash', amount: 1000 })   
 - **`reference`** is optional, such as the UPI number.
 - **`pdf_url`** is the GST invoice, ready after `confirm_bill`. Open it with `<a href={bill.pdf_url} target="_blank">`.
 
-To list bills: `const { to_bill, bills } = await call('sale.order', 'get_bills')`. `to_bill` is the visits and stays without
+To list bills: `const { to_bill, bills, page, pages } = await call('sale.order', 'get_bills', [1])`, 10 on each page. `to_bill` is the visits and stays without
 a bill, one row for each owner and day.
 
 ## Stock

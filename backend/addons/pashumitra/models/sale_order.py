@@ -6,6 +6,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 from .common import clinic_today, to_clinic_time
+from .lists import PAGE_SIZE, get_page
 from .res_company import PAYMENT_JOURNALS
 
 PHARMACY = ('medicine', 'vaccine', 'food')
@@ -401,8 +402,8 @@ class SaleOrder(models.Model):
         }
 
     @api.model
-    def get_bills(self):
-        """API: what still needs a bill, and the latest bills."""
+    def get_bills(self, page=1):
+        """API: what still needs a bill, and one page of bills, the latest first."""
         bills = self._get_bill()
         since = clinic_today() - relativedelta(days=30)
         not_billed = ['|', ('sale_order_id', '=', False), ('sale_order_id.state', '=', 'cancel')]
@@ -432,9 +433,10 @@ class SaleOrder(models.Model):
             'day': fields.Date.to_string(stay.check_in),
         } for stay in stays]
 
-        orders = bills.search(
-            [('company_id', '=', bills.env.company.id), ('state', '!=', 'cancel')], order='id desc', limit=100)
-        return {'to_bill': to_bill, 'bills': [order._get_summary() for order in orders]}
+        domain = [('company_id', '=', bills.env.company.id), ('state', '!=', 'cancel')]
+        info, offset = get_page(bills.search_count(domain), page)
+        orders = bills.search(domain, order='id desc', offset=offset, limit=PAGE_SIZE)
+        return {**info, 'to_bill': to_bill, 'bills': [order._get_summary() for order in orders]}
 
     def _get_summary(self):
         invoice = self._get_final_invoices()[:1]

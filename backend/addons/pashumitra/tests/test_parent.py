@@ -44,7 +44,7 @@ class TestClinicCompany(ApiCase):
         user.write({'group_ids': [Command.link(self.env.ref('pashumitra.group_front_desk').id)]})
         self.assertEqual(user.company_id, self.clinic)
         self.assertEqual(user.company_ids, self.clinic | other, "They keep their other companies")
-        self.assertIn(lead['id'], [row['id'] for row in self.env['crm.lead'].with_user(user).enquiries()])
+        self.assertIn(lead['id'], [row['id'] for row in self.env['crm.lead'].with_user(user).find_enquiries()['rows']])
 
         created = new_test_user(self.env, 'role_from_start', groups='pashumitra.group_vet',
                                 company_id=other.id, company_ids=[Command.set(other.ids)])
@@ -161,7 +161,8 @@ class TestPetParent(ParentCase):
         bill = env['sale.order'].browse(bill['id'])
         for name, function in {
             'options': env['pashu.app'].options,
-            'enquiries': env['crm.lead'].enquiries,
+            'find_enquiries': env['crm.lead'].find_enquiries,
+            'find_appointments': lambda: env['pashu.appointment'].find_appointments('9'),
             'save_enquiry': lambda: env['crm.lead'].save_enquiry(
                 {'contact_name': "X", 'phone': "9999999999", 'enquiry_source': 'call'}),
             'free_slots': lambda: env['pashu.appointment'].free_slots(self.consultation.id, self.day),

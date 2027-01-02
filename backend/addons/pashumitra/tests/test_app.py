@@ -16,7 +16,7 @@ class TestApp(HttpCase):
         self.assertEqual(self.url_open('/pashumitra', allow_redirects=False).status_code, 200)
         session = self.call('/pashumitra/session')['result']
         self.assertEqual(session, {'db': self.env.cr.dbname, 'user': False})
-        for model, method in (('pashu.app', 'options'), ('pashu.pet', 'search'), ('crm.lead', 'enquiries')):
+        for model, method in (('pashu.app', 'options'), ('pashu.pet', 'search'), ('crm.lead', 'find_enquiries')):
             answer = self.call(f'/web/dataset/call_kw/{model}/{method}', model=model, method=method, args=[], kwargs={})
             self.assertEqual(answer['error']['code'], 100, "React shows the login screen for this code")
 

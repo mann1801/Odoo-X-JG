@@ -4,10 +4,12 @@ import { BILL_STATES } from '../bill.js'
 import BillButton from '../components/BillButton.jsx'
 import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import Pager from '../components/Pager.jsx'
 import PetSelect from '../components/PetSelect.jsx'
 import { money, shortDay } from '../format.js'
 import useAction from '../hooks/useAction.js'
 import useLoad from '../hooks/useLoad.js'
+import usePages from '../hooks/usePages.js'
 import { call } from '../odoo.js'
 import './Bill.css'
 
@@ -55,21 +57,22 @@ function ShopSale({ options }) {
 }
 
 function Bills() {
-  const { data, error } = useLoad(() =>
-    Promise.all([call('sale.order', 'get_bills'), call('pashu.app', 'options')]),
-  )
-  const [{ to_bill: toBill, bills }, options] = data || [{}]
+  const [page, setPage] = useState(1)
+  const { data, error } = useLoad(() => call('sale.order', 'get_bills', [page]), page, { keep: true })
+  const options = useLoad(() => call('pashu.app', 'options'))
+  const { to_bill: toBill, bills } = data || {}
+  const waiting = usePages(toBill, 5)
 
   return (
     <Page title="Bills" subtitle="Make a bill after a visit or for a stay, then take the payment">
-      <Messages error={error} isReady={Boolean(data)} />
+      <Messages error={error || options.error} isReady={Boolean(data)} />
       {data && (
         <div className="columns">
           <div className="bills-side">
             <section className="card">
               <h2>Needs a bill</h2>
               {toBill.length === 0 && <p className="muted">Nothing is waiting.</p>}
-              {toBill.map((row) => (
+              {waiting.shown.map((row) => (
                 <div key={`${row.appointment_ids} ${row.boarding_ids}`}>
                   <p>
                     <strong>{row.pets}</strong>, {row.owner}
@@ -80,8 +83,9 @@ function Bills() {
                   <BillButton appointment_ids={row.appointment_ids} boarding_ids={row.boarding_ids} />
                 </div>
               ))}
+              <Pager {...waiting.pager} label="Pages of visits without a bill" />
             </section>
-            <ShopSale options={options} />
+            <ShopSale options={options.data || []} />
           </div>
           <section className="card wide">
             <h2>Latest bills</h2>
@@ -125,6 +129,7 @@ function Bills() {
                 </tbody>
               </table>
             </div>
+            <Pager {...data} onPage={setPage} />
           </section>
         </div>
       )}
