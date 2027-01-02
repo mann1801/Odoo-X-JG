@@ -8,6 +8,49 @@
 Everyone must use **Odoo 20 Community**. You can run it with or without Docker. The module code is
 the same either way.
 
+## Shared server on the Mac
+One Mac runs Odoo and the database for the whole team. Join the same Wi-Fi as the Mac. You don't need
+to install Odoo or Docker to use it. Ask the Mac's owner for its IP address and your two logins.
+
+| To see | Use | Login |
+|---|---|---|
+| Odoo | `http://MAC_IP:8069` in a browser | Your Odoo user |
+| Tables | pgAdmin: host `MAC_IP`, port `5433`, maintenance database `hackathon` | Your database login (view only) |
+
+In pgAdmin, a few tables that hold passwords and keys say "permission denied". That is expected. For
+`res_users`, pick columns: `SELECT id, login, active FROM res_users`. Change data in Odoo, not pgAdmin.
+
+Your code reaches the shared server after it is merged into `dev` and the Mac's owner runs:
+
+```bash
+cd ~/odoo-server && git pull
+cd backend && ./update.sh module_name
+```
+
+Odoo is offline for a short time during an update, so tell the team first.
+
+### For the Mac's owner
+The server runs from its own clone in `~/odoo-server`, on the `dev` branch. Don't write code there.
+Its settings are in `backend/.env`, which Git ignores:
+
+| Setting | Meaning |
+|---|---|
+| `ODOO_BIND=0.0.0.0` | Other computers can open Odoo |
+| `DB_BIND=0.0.0.0` | Other computers can connect with pgAdmin |
+| `ODOO_DB_PASSWORD` | Password of the main `odoo` database login. Set a strong one before using `DB_BIND` |
+
+To also run a private copy from another clone, put `COMPOSE_PROJECT_NAME=odoo-mine`, `ODOO_PORT=8070`
+and `DB_PORT=5435` in that clone's `backend/.env`. Without them it takes over the shared server.
+
+Back up before big updates. Run this in `~/odoo-server/backend`:
+
+```bash
+docker compose exec -T db pg_dump -U odoo -Fc hackathon > ~/odoo-backups/hackathon.dump
+docker compose exec -T odoo tar -C /var/lib/odoo -cf - filestore > ~/odoo-backups/filestore.tar
+```
+
+Never run `docker compose down -v` there. It deletes the database.
+
 ## Setup with Docker
 1. Install Git and Docker Desktop, then open Docker Desktop.
 2. Get the code and start Odoo. On Windows, use Git Bash.
@@ -21,8 +64,8 @@ cd Odoo-X-JG/backend
 3. Open http://localhost:8069. The first login is Odoo's default: `admin` / `admin`.
    This is for local development only. Change it before putting Odoo anywhere public.
 
-Each laptop has its own database. Git shares code, not data. Put sample data everyone needs in
-the module's `demo/` folder.
+A setup on your own laptop has its own database. Git shares code, not data. Put sample data everyone
+needs in the module's `demo/` folder. To work on the same records as the team, use the shared server.
 
 ## Setup without Docker: Windows
 1. Install Odoo 20 Community from https://www.odoo.com/page/download.
