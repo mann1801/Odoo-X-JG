@@ -3,7 +3,7 @@
 | Folder | What it is |
 |---|---|
 | `backend/` | Our Odoo 20 Community modules, plus a Docker setup to run them |
-| `frontend/` | Empty for now. To be decided |
+| `frontend/` | React app (Vite, JavaScript) |
 
 Everyone must use **Odoo 20 Community**. You can run it with or without Docker. The module code is
 the same either way.
@@ -126,6 +126,32 @@ Our modules go in `backend/addons/`, one folder per module.
 
 If port 8069 or 5433 is already used, pick others: `ODOO_PORT=8070 DB_PORT=5435 ./start.sh`.
 Use the same settings with `./update.sh` and `./test.sh`.
+
+## Frontend (React)
+You need [Node.js](https://nodejs.org) 22.12 or newer. Run this in the `Odoo-X-JG` folder:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The page updates when you save a file. Start with `src/App.jsx`.
+
+| Task | Command |
+|---|---|
+| Check the code for mistakes | `npm run lint` |
+| Build the final files into `dist/` | `npm run build` |
+
+In development, calls to `/web/...` and `/json/...` are sent to Odoo at `http://localhost:8069`. To use
+the shared server instead, create `frontend/.env.local` with the line below and restart `npm run dev`:
+
+```
+ODOO_URL=http://MAC_IP:8069
+```
+
+Write paths like `/web/...` in React code, without the server's address. Run `npm install` again after
+a `git pull` that changes `package.json`.
 
 ## Working as a team
 1. Get the latest code: `git switch main && git pull`
