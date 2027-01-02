@@ -28,6 +28,7 @@ const VACCINE_DETAILS = {
 
 const ALLOWED_VACCINES = Object.keys(VACCINE_DETAILS)
 const WEIGHT_PATTERN = /^\d+(\.\d{1,2})?$/
+const SYMPTOMS_PATTERN = /^[a-zA-Z\s,.\-'/()]+$/
 
 const INITIAL_VISITS = [
   {
@@ -91,6 +92,10 @@ function validateVisit(visit) {
     errors.symptoms = 'Enter at least 3 characters.'
   } else if (symptoms.length > 120) {
     errors.symptoms = 'Keep symptoms under 120 characters.'
+  } else if (/\d/.test(symptoms)) {
+    errors.symptoms = 'Numbers are not allowed.'
+  } else if (!SYMPTOMS_PATTERN.test(symptoms)) {
+    errors.symptoms = 'Enter text only.'
   }
 
   const weightText = visit.weightKg.trim()
@@ -277,17 +282,26 @@ function Visit() {
               <label
                 className={`field visit-field${showError('symptoms') ? ' has-error' : ''}`}
               >
-                Symptoms
+                <span>
+                  Symptoms <span className="visit-required-star" aria-hidden="true">*</span>
+                </span>
                 <input
                   ref={symptomsRef}
                   type="text"
                   maxLength={120}
                   disabled={visit.completed}
+                  aria-required="true"
                   aria-invalid={showError('symptoms')}
                   aria-describedby={showError('symptoms') ? 'visit-symptoms-error' : undefined}
                   value={visit.symptoms}
                   onBlur={() => markTouched('symptoms')}
-                  onChange={(e) => updateVisit({ symptoms: e.target.value })}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    updateVisit({ symptoms: value })
+                    if (/\d/.test(value)) {
+                      markTouched('symptoms')
+                    }
+                  }}
                 />
                 {showError('symptoms') && (
                   <span id="visit-symptoms-error" className="visit-field-error" role="alert">
@@ -299,12 +313,15 @@ function Visit() {
               <label
                 className={`field visit-field${showError('weightKg') ? ' has-error' : ''}`}
               >
-                Weight (kg)
+                <span>
+                  Weight (kg) <span className="visit-required-star" aria-hidden="true">*</span>
+                </span>
                 <input
                   ref={weightRef}
                   type="text"
                   inputMode="decimal"
                   disabled={visit.completed}
+                  aria-required="true"
                   aria-invalid={showError('weightKg')}
                   aria-describedby={showError('weightKg') ? 'visit-weight-error' : undefined}
                   value={visit.weightKg}
@@ -320,11 +337,14 @@ function Visit() {
             </div>
 
             <label className={`field visit-field${showError('diagnosis') ? ' has-error' : ''}`}>
-              Diagnosis
+              <span>
+                Diagnosis <span className="visit-required-star" aria-hidden="true">*</span>
+              </span>
               <textarea
                 ref={diagnosisRef}
                 maxLength={500}
                 disabled={visit.completed}
+                aria-required="true"
                 aria-invalid={showError('diagnosis')}
                 aria-describedby={showError('diagnosis') ? 'visit-diagnosis-error' : undefined}
                 value={visit.diagnosis}
