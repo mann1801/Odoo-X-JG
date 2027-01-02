@@ -1,0 +1,55 @@
+.login-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+  background: var(--green-dark);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 28px;
+  gap: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.login-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.login-header h1 {
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.login-header p {
+  line-height: 1.4;
+}
+
+.login-card .field input {
+  border-color: var(--input-line);
+  border-radius: 8px;
+}
+
+.login-submit {
+  width: 100%;
+  margin-top: 2px;
+}
+
+@media (max-width: 480px) {
+  .login-screen {
+    padding: 16px;
+  }
+
+  .login-card {
+    padding: 24px 20px;
+  }
+}
