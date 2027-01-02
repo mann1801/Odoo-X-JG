@@ -66,6 +66,14 @@
         <field name="model">hr.employee</field>
         <field name="inherit_id" ref="hr.view_employee_form"/>
         <field name="arch" type="xml">
+            <!-- Odoo's Invite sends an email and gives no clinic role. Clinic staff get their login from the manager. -->
+            <xpath expr="//button[@name='action_send_invitation']" position="attributes">
+                <attribute name="invisible">user_id or clinic_role</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_send_invitation']" position="after">
+                <button name="action_set_login" string="Set Login" type="object" class="btn btn-primary"
+                        invisible="not id or not clinic_role" groups="pashumitra.group_manager"/>
+            </xpath>
             <xpath expr="//group[@name='work']" position="inside">
                 <field name="clinic_role"/>
                 <field name="is_senior" invisible="clinic_role != 'groomer'"/>
@@ -78,7 +86,32 @@
         <field name="model">hr.employee</field>
         <field name="priority">50</field>
         <field name="arch" type="xml">
-            <list string="Clinic Staff"><field name="name"/><field name="clinic_role"/><field name="is_senior"/></list>
+            <list string="Clinic Staff"><field name="name"/><field name="clinic_role"/><field name="is_senior"/>
+                <field name="user_id" string="Login" readonly="1"/>
+                <button name="action_set_login" string="Set Login" type="object" icon="fa-key"
+                        invisible="not clinic_role" groups="pashumitra.group_manager"/></list>
+        </field>
+    </record>
+
+    <record id="staff_login_view_form" model="ir.ui.view">
+        <field name="name">pashu.staff.login.form</field>
+        <field name="model">pashu.staff.login</field>
+        <field name="arch" type="xml">
+            <form string="Login">
+                <p invisible="user_id">Creates a login with this clinic role. They use it here and in the React app.</p>
+                <p invisible="not user_id">Leave the password empty to keep the old one.</p>
+                <group>
+                    <field name="employee_id"/>
+                    <field name="clinic_role"/>
+                    <field name="user_id" invisible="1"/>
+                    <field name="login" placeholder="asha@example.com"/>
+                    <field name="password" password="True" required="not user_id" placeholder="At least 8 characters"/>
+                </group>
+                <footer>
+                    <button name="action_save" string="Save Login" type="object" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
         </field>
     </record>
 

@@ -55,6 +55,10 @@ class ResCompany(models.Model):
             ('clinic_role', '!=', False), ('company_id', '!=', clinic.id)])
         if staff:
             staff.write({'company_id': clinic.id, 'resource_calendar_id': clinic.resource_calendar_id.id})
+        # Odoo made their contacts in the old company. The manager can't open the staff without this.
+        self.env['hr.employee'].sudo().search([('clinic_role', '!=', False)]).work_contact_id.filtered(
+            lambda contact: contact.company_id and contact.company_id != clinic and not contact.user_ids
+        ).company_id = clinic
         self.env['crm.lead'].sudo().search([
             ('enquiry_source', '!=', False), ('company_id', '!=', clinic.id)]).company_id = clinic
         self.env['product.template'].sudo().with_context(active_test=False).search([
