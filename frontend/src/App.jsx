@@ -5,6 +5,7 @@ import Boarding from './pages/Boarding.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Enquiries from './pages/Enquiries.jsx'
 import HealthCard from './pages/HealthCard.jsx'
+import Login from './pages/Login.jsx'
 import Pets from './pages/Pets.jsx'
 import Styles from './pages/Styles.jsx'
 import Visit from './pages/Visit.jsx'
@@ -15,6 +16,7 @@ function App() {
     <HashRouter>
       <Routes>
         <Route path="/" element={<Enquiries />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/appointments" element={<Appointments />} />
         <Route path="/visit" element={<Visit />} />
         <Route path="/boarding" element={<Boarding />} />
