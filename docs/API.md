@@ -4,7 +4,7 @@ React calls Odoo at one address, `/web/dataset/call_kw`. The helper in `frontend
 
 - [Before you start](#before-you-start)
 - [Every API at a glance](#every-api-at-a-glance)
-- [Enquiries](#enquiries), [Appointments](#appointments), [Pets](#pets), [Boarding](#boarding), [Bills](#bills), [Dashboard](#dashboard), [Pet parents](#pet-parents)
+- [Enquiries](#enquiries), [Appointments](#appointments), [Reminders](#reminders), [Pets](#pets), [Boarding](#boarding), [Bills](#bills), [Dashboard](#dashboard), [Pet parents](#pet-parents)
 - [Lists, adding and editing](#lists-adding-and-editing)
 - [Dates and times](#dates-and-times)
 - [Who can call what](#who-can-call-what)
@@ -52,10 +52,14 @@ try {
 | Enquiries | `crm.lead` | `convert` | Makes the owner and pet from an enquiry |
 | Appointments | `pashu.appointment` | `free_slots` | One day's schedule and free times |
 | Appointments | `pashu.appointment` | `leave_conflicts` | Bookings to move because staff are on leave |
+| Reminders | `pashu.reminder` | `reminders` | Parents to remind now, with the message to send |
+| Reminders | `pashu.reminder` | `mark` | Notes that a parent was reminded, or undoes it |
 | Vet visit | `pashu.appointment` | `vet_day` | The consultations of one day |
 | Vet visit | `pashu.visit` | `open_visit` | Everything the vet needs for one appointment |
 | Vet visit | `pashu.visit` | `save_visit` | Saves notes, medicines and vaccines |
 | Pets | `pashu.pet` | `health_card` | Everything about one pet |
+| Pets | `pashu.pet` | `save_photo` | Adds or changes the pet's photo |
+| Pets | `pashu.pet` | `add_certificate`, `remove_certificate` | Vaccination certificates |
 | Boarding | `pashu.kennel` | `free_kennels` | Kennels for some dates, and who is in them |
 | Boarding | `pashu.boarding` | `get_stay` | One stay with its care tasks |
 | Boarding | `pashu.care.task` | `mark_done` | Ticks or unticks a care task |
@@ -69,7 +73,7 @@ try {
 | Dashboard | `pashu.dashboard` | `dashboard` | All the numbers for some dates |
 | Dashboard | `pashu.dashboard` | `alerts` | What needs attention now |
 | Pets | `res.partner` | `invite_to_app` | Gives a pet parent a login, or a new password link |
-| Pet parent | `pashu.parent` | `home` | Their pets, coming appointments and the services to book |
+| Pet parent | `pashu.parent` | `home` | Their reminders, pets, coming appointments and the services to book |
 | Pet parent | `pashu.parent` | `free_times` | Free times of one day for their pet |
 | Pet parent | `pashu.parent` | `book`, `move` | Books a free time, or moves an appointment |
 
@@ -163,6 +167,33 @@ const conflicts = await call('pashu.appointment', 'leave_conflicts') // today an
 For the "Move Luna to Imran" button: `call('pashu.appointment', 'write', [[4], { staff_id: 29 }])`.
 For other dates, pass `['2027-01-10', '2027-01-20']`.
 
+## Reminders
+
+### `reminders` and `mark`
+
+For the front desk: tomorrow's booked visits, and vaccines that are due within 7 days or overdue.
+
+```js
+const rows = await call('pashu.reminder', 'reminders')
+await call('pashu.reminder', 'mark', ['appointment', rows[0].id]) // returns the new list
+await call('pashu.reminder', 'mark', ['appointment', rows[0].id, false]) // undo
+```
+```json
+{
+  "kind": "appointment", "id": 46, "pet_id": 1, "pet": "Bruno", "owner": "Nisha Patel",
+  "phone": "+91 90000 00001", "whatsapp": "919000000001", "about": "Vet Consultation",
+  "day": "2027-01-03", "time": "10:00 AM", "is_overdue": false,
+  "message": "Hello Nisha Patel, this is PashuMitra Pet Care. Bruno's appointment is tomorrow, ...",
+  "reminded_on": false, "reminded_time": false
+}
+```
+
+- `kind` is `appointment` or `vaccine`. A vaccine has no `time`.
+- Odoo sends nothing. React opens WhatsApp with the message (`https://wa.me/<whatsapp>?text=...`), and the front desk
+  presses send there.
+- A moved appointment needs a new reminder, so its mark is cleared. A new dose ends a vaccine's reminder.
+- Pet parents with a login see their own reminders on their first screen, without the front desk.
+
 ## Vet visit
 
 ```js
@@ -218,10 +249,19 @@ await call('pashu.visit', 'create', [[{
 
 The next vaccine date is worked out for you, and the appointment becomes completed.
 
-**To upload a certificate** (`base64` without the `data:...,` part):
-`call('ir.attachment', 'create', [[{ name: 'rabies.pdf', res_model: 'pashu.pet', res_id: petId, raw: base64 }]])`
+### `save_photo`, `add_certificate` and `remove_certificate`
 
-**To change the pet's photo:** `call('pashu.pet', 'write', [[petId], { image_1920: base64 }])`
+For the front desk and vets. `readPhoto` and `readFile` in `frontend/src/files.js` turn a file into base64 text, and
+`readPhoto` also makes large phone photos smaller.
+
+```js
+await call('pashu.pet', 'save_photo', [[petId], await readPhoto(file)]) // returns the photo's address
+const fileId = await call('pashu.pet', 'add_certificate', [[petId], file.name, await readFile(file)])
+await call('pashu.pet', 'remove_certificate', [[petId], fileId])
+```
+
+Photos are JPG, PNG or WebP. Certificates can also be PDF. The limit is 10 MB. Odoo looks inside the file, so renaming
+it doesn't help, and it refuses the same certificate twice. Parents see both on the health card.
 
 ## Boarding
 
@@ -406,7 +446,7 @@ const booked = await call('pashu.parent', 'book', [petId, serviceId, slots[0].st
 await call('pashu.parent', 'move', [booked.id, slots[1].start, staffId])
 ```
 
-- `home` gives `name`, `pets` (with `next_vaccine`), `appointments` (with `can_move`) and `services` (with `minutes`).
+- `home` gives `name`, `reminders` (`text`, and `can_book` when no vet visit is booked), `pets` (with `next_vaccine`), `appointments` (with `can_move`) and `services` (with `minutes`).
 - `free_times` gives `day` and `staff`, each with `slots` of `{ start, time }`. It never shows other families' bookings.
 - `book` and `move` give the appointment, and refuse a time that was just taken. Odoo chooses the room.
 - Only a booked appointment that hasn't started can be moved. To cancel, parents call the clinic.
@@ -457,8 +497,9 @@ Odoo checks the role on every call, so hiding a button in React is only for a cl
 |---|---|---|---|---|---|
 | Enquiries | Full | No | No | No | Full |
 | Appointments | Book and change | Book and change | See all, change own | See | Full |
+| Reminders | Full | No | No | No | Full |
 | Vet visit | See | Write | No | No | Full |
-| Pets | Add and edit | Add and edit | See | See | Full |
+| Pets, photos, certificates | Add and edit | Add and edit | See | See | Full |
 | Health card | See | See | See | See | See |
 | Boarding stays | Book and change | See | See | Check in and out | Full |
 | Care tasks | See | See | See | Tick | Full |

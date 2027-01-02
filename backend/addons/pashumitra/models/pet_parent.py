@@ -49,7 +49,7 @@ class PetParent(models.AbstractModel):
 
     @api.model
     def home(self):
-        """API: the parent's pets, their coming appointments and the services they can book."""
+        """API: the parent's reminders, pets, coming appointments and the services they can book."""
         family = self._get_family()
         appointments = self.env['pashu.appointment'].sudo().search([
             ('pet_id', 'in', family.ids), ('state', 'in', ('booked', 'checked_in')),
@@ -74,6 +74,7 @@ class PetParent(models.AbstractModel):
             })
         return {
             'name': self.env.user.name,
+            'reminders': self.env['pashu.reminder'].sudo()._get_for_family(family),
             'pets': pets,
             'appointments': [self._describe(appointment) for appointment in appointments],
             'services': [{'id': s.id, 'name': s.name, 'minutes': s.duration_min} for s in services],

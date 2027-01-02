@@ -28,6 +28,7 @@
                             <field name="owner_id"/>
                             <field name="owner_phone" widget="phone"/>
                             <field name="reason"/>
+                            <field name="reminded_at" readonly="1" invisible="not reminded_at"/>
                             <field name="is_emergency"/>
                         </group>
                         <group string="Booking">

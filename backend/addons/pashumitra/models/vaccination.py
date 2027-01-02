@@ -25,6 +25,8 @@ class Vaccination(models.Model):
     next_due_on = fields.Date('Next Due', compute='_compute_next_due_on', store=True, readonly=False, index=True)
     is_latest = fields.Boolean(
         compute='_compute_is_latest', store=True, help="The pet's most recent dose of this vaccine.")
+    reminded_at = fields.Datetime(
+        'Reminded', copy=False, help="When the front desk reminded the pet parent about the next dose.")
     due_status = fields.Selection(
         [('ok', 'Up to Date'), ('due_soon', 'Due This Week'), ('overdue', 'Overdue')], compute='_compute_due_status')
 

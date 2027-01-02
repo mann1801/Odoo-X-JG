@@ -43,6 +43,9 @@ class Appointment(models.Model):
     sale_order_id = fields.Many2one(
         'sale.order', 'Bill', index='btree_not_null', ondelete='set null', copy=False, readonly=True)
     visit_ids = fields.One2many('pashu.visit', 'appointment_id')
+    reminded_at = fields.Datetime(
+        'Reminded', compute='_compute_reminded_at', store=True, readonly=False, copy=False,
+        help="When the front desk reminded the pet parent.")
 
     # PostgreSQL itself refuses overlaps, even if two people book at the same moment.
     _staff_busy = models.Constraint(
@@ -72,6 +75,11 @@ class Appointment(models.Model):
         for appointment in self:
             appointment.stop = appointment.start and (
                 appointment.start + timedelta(minutes=appointment.service_id.duration_min))
+
+    @api.depends('start')
+    def _compute_reminded_at(self):
+        """After a move, the pet parent needs a new reminder."""
+        self.reminded_at = False
 
     @api.depends('pet_id.name', 'service_id.name')
     def _compute_display_name(self):
