@@ -1,0 +1,363 @@
+/* Boarding screen layout matching docs/design/4-boarding.png */
+.layout:has(.board-layout) {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.page:has(.board-layout) {
+  height: 100vh;
+  gap: 14px;
+  padding: 20px 32px 18px;
+  overflow: hidden;
+}
+
+.board-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  overflow: hidden;
+}
+
+/* Left boarding schedule card */
+.board-schedule-card {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  max-height: 616px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px 14px;
+  overflow: hidden;
+}
+
+.board-legend {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.board-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.board-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.board-swatch--dog {
+  background: #bfd5f2;
+}
+
+.board-swatch--cat {
+  background: #f3d58f;
+}
+
+.board-swatch--new {
+  background: var(--green);
+}
+
+.board-grid-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.board-grid-head {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 60px repeat(8, minmax(0, 1fr));
+  column-gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e3eae7;
+  color: #43544e;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.board-grid-head span {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.board-grid-head span:first-child {
+  text-align: left;
+  padding-left: 2px;
+}
+
+.board-rows {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(12, minmax(0, 1fr));
+}
+
+.board-row {
+  display: grid;
+  grid-template-columns: 60px repeat(8, minmax(0, 1fr));
+  column-gap: 4px;
+  align-items: center;
+  min-height: 0;
+  padding: 3px 0;
+  border-bottom: 1px solid #e3eae7;
+}
+
+.board-row:last-child {
+  border-bottom: 0;
+}
+
+.board-kennel-label {
+  padding-left: 2px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.board-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  max-height: 36px;
+  min-height: 0;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: #edf2f0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.board-cell--dog {
+  background: #bfd5f2;
+  color: #14315c;
+}
+
+.board-cell--cat {
+  background: #f3d58f;
+  color: #4b3503;
+}
+
+.board-cell--new {
+  background: var(--green);
+  color: #fff;
+}
+
+/* Right stacked column */
+.board-side {
+  flex: 0 0 clamp(285px, 26vw, 350px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.board-book-card {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+
+.board-book-card h2,
+.board-care-card h2 {
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.board-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.board-field-error {
+  margin-top: 2px;
+  color: #7c240f;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.board-input-invalid {
+  border-color: #d9745a;
+}
+
+.board-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.board-notice strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.board-submit-btn {
+  width: 100%;
+  margin-top: 6px;
+  min-height: 38px;
+}
+
+/* Care today card */
+.board-care-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  max-height: 320px;
+  overflow: hidden;
+}
+
+.board-care-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.board-care-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  overflow-y: auto;
+}
+
+.board-care-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.board-care-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.board-care-label input[type='checkbox'] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+
+.board-care-done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.board-care-time {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+/* Compact vertical spacing for shorter laptop viewports */
+@media (max-height: 700px) and (min-width: 801px) {
+  .page:has(.board-layout) {
+    gap: 10px;
+    padding: 12px 24px;
+  }
+
+  .board-schedule-card {
+    gap: 8px;
+    padding: 12px 14px;
+  }
+
+  .board-side {
+    gap: 12px;
+  }
+
+  .board-book-card,
+  .board-care-card {
+    gap: 10px;
+    padding: 14px 16px;
+  }
+
+  .board-cell {
+    font-size: 11px;
+  }
+}
+
+/* Responsive fallback for mobile/narrow viewports */
+@media (max-width: 800px) {
+  .layout:has(.board-layout),
+  .page:has(.board-layout) {
+    height: auto;
+    overflow: visible;
+  }
+
+  .board-layout {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .board-schedule-card {
+    height: auto;
+    max-height: none;
+  }
+
+  .board-grid-wrap {
+    overflow-x: auto;
+  }
+
+  .board-grid-head,
+  .board-rows {
+    min-width: 640px;
+  }
+
+  .board-cell {
+    min-height: 34px;
+  }
+
+  .board-side {
+    flex: none;
+    width: 100%;
+    max-height: none;
+  }
+
+  .board-care-card {
+    max-height: none;
+  }
+}
