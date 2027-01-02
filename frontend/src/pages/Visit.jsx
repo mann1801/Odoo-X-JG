@@ -366,7 +366,7 @@ function Visit() {
                 navigate(`/visit/${item.id}`)
               }}
             >
-              {item.time} {item.pet}
+              {item.is_emergency && <span className="chip bad">Emergency</span>} {item.time} {item.pet}
               {item.state === 'completed' && ' ✓'}
             </button>
           ))}

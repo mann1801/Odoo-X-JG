@@ -238,6 +238,15 @@ a {
   background: var(--ground);
 }
 
+.btn.emergency-btn {
+  border-color: #a63218;
+  background: #a63218;
+}
+
+.btn.emergency-btn:hover {
+  background: #7c240f;
+}
+
 .btn:disabled,
 .btn-secondary:disabled {
   opacity: 0.55;

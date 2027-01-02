@@ -1,0 +1,32 @@
+.stock-notices {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgb(11 59 50 / 22%);
+  font-size: 14px;
+}
+
+.stock-notices-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stock-notices-head button {
+  min-height: 32px;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

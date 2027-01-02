@@ -4,7 +4,7 @@ React calls Odoo at one address, `/web/dataset/call_kw`. The helper in `frontend
 
 - [Before you start](#before-you-start)
 - [Every API at a glance](#every-api-at-a-glance)
-- [Enquiries](#enquiries), [Appointments](#appointments), [Reminders](#reminders), [Pets](#pets), [Boarding](#boarding), [Bills](#bills), [Dashboard](#dashboard), [Pet parents](#pet-parents)
+- [Enquiries](#enquiries), [Appointments](#appointments), [Reminders](#reminders), [Pets](#pets), [Boarding](#boarding), [Bills](#bills), [Stock](#stock), [Dashboard](#dashboard), [Pet parents](#pet-parents)
 - [Lists, adding and editing](#lists-adding-and-editing)
 - [Dates and times](#dates-and-times)
 - [Who can call what](#who-can-call-what)
@@ -51,6 +51,7 @@ try {
 | Enquiries | `crm.lead` | `book` | Makes the owner, the pet and the booking together |
 | Enquiries | `crm.lead` | `convert` | Makes the owner and pet from an enquiry |
 | Appointments | `pashu.appointment` | `free_slots` | One day's schedule and free times |
+| Appointments | `pashu.appointment` | `emergency_options`, `book_emergency` | The quickest vet for an emergency, and checking it in |
 | Appointments | `pashu.appointment` | `leave_conflicts` | Bookings to move because staff are on leave |
 | Reminders | `pashu.reminder` | `reminders` | Parents to remind now, with the message to send |
 | Reminders | `pashu.reminder` | `mark` | Notes that a parent was reminded, or undoes it |
@@ -70,6 +71,9 @@ try {
 | Bills | `sale.order` | `pay_advance` | Takes 50% when a stay is booked |
 | Bills | `sale.order` | `confirm_bill` | Gives the GST invoice and takes items out of stock |
 | Bills | `sale.order` | `pay` | Records cash, card or UPI |
+| Stock | `pashu.stock` | `levels` | Every product with what is left and its limits |
+| Stock | `pashu.stock` | `notices` | Only the products that are low or high now |
+| Stock | `pashu.stock` | `set_limits` | Sets when a product counts as low or high |
 | Dashboard | `pashu.dashboard` | `dashboard` | All the numbers for some dates |
 | Dashboard | `pashu.dashboard` | `alerts` | What needs attention now |
 | Pets | `res.partner` | `invite_to_app` | Gives a pet parent a login, or a new password link |
@@ -150,6 +154,24 @@ const [id] = await call('pashu.appointment', 'create', [[{
 
 **To change its status:** `call('pashu.appointment', 'action_check_in', [[id]])`. Also `action_complete`, `action_no_show`,
 `action_cancel` and `action_rebook`.
+
+### `emergency_options` and `book_emergency`
+
+An emergency walks in. First ask who can see the pet, then check it in with one of the answers.
+
+```js
+const options = await call('pashu.appointment', 'emergency_options', [petId]) // no petId for a new pet
+await call('pashu.appointment', 'book_emergency', [options[0]], { pet_id: petId, reason: 'Cut paw' })
+await call('pashu.appointment', 'book_emergency', [options[0]], {
+  new_pet: { contact_name: 'Ravi', phone: '9988776655', pet_name: 'Simba', pet_species: 'cat' },
+})
+```
+
+- Each option has the `time`, `is_now`, `staff`, `room` and `move`. The quickest is first, and only today counts.
+- With a `move`, a booking that hasn't started goes to a later time the same day. It is never another emergency.
+- `book_emergency` checks the schedule again. If someone booked in the meantime, it says so and changes nothing.
+- It returns the appointment, already checked in. `moved` has the owner to tell, with a WhatsApp `message`.
+- Only the front desk and the manager can use them.
 
 ### `leave_conflicts`
 
@@ -374,6 +396,20 @@ await call('sale.order', 'pay', [[billId]], { method: 'cash', amount: 1000 })   
 To list bills: `const { to_bill, bills } = await call('sale.order', 'get_bills')`. `to_bill` is the visits and stays without
 a bill, one row for each owner and day.
 
+## Stock
+
+### `levels`, `notices` and `set_limits`
+
+```js
+const products = await call('pashu.stock', 'levels')
+await call('pashu.stock', 'set_limits', [productId, 10, 30]) // low at 10 or less, high above 30
+```
+
+- **`status`**: `low`, `high`, `ok` or `no_limits`. Expired and reserved items don't count in `left`.
+- The limits are Odoo's reordering rules, set to manual, so Odoo never orders anything on its own.
+- React asks for `notices` every 30 seconds and shows them to the manager on every screen.
+- Each manager also gets an Odoo activity on the product. Every stock move updates it, and a daily job covers batches that expire. It goes away when the stock is normal again. No emails are sent.
+
 ## Dashboard
 
 ### `dashboard`
@@ -412,7 +448,7 @@ const alerts = await call('pashu.dashboard', 'alerts')
 }]
 ```
 
-- **`kind`**: `leave`, `vaccine`, `kennel`, `reminder` (tomorrow's appointments), `low_stock`, `expiry` (30 days).
+- **`kind`**: `leave`, `vaccine`, `kennel`, `reminder` (tomorrow's appointments), `low_stock`, `high_stock`, `expiry` (30 days).
 - **`level`**: `urgent` or `soon`. Urgent ones come first.
 - **`model` and `ids`** are the records it is about.
 
@@ -504,6 +540,8 @@ Odoo checks the role on every call, so hiding a button in React is only for a cl
 | Boarding stays | Book and change | See | See | Check in and out | Full |
 | Care tasks | See | See | See | Tick | Full |
 | Bills | Full | No | No | No | Full |
+| Emergency walk-in | Full | No | No | No | Full |
+| Stock | No | No | No | No | Full |
 | Dashboard | No | No | No | No | Full |
 | Alerts | See | See | See | See | See, with stock and expiry |
 | Prices, rooms, kennels | See | See | See | See | Full |

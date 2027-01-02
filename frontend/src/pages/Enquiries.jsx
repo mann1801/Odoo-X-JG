@@ -37,9 +37,14 @@ function Enquiries() {
       title="Enquiries"
       subtitle="Calls, walk-ins and WhatsApp messages in one list"
       actions={
-        <button type="button" className="btn enquiries-new-button" onClick={() => setForm(emptyEnquiry)}>
-          New enquiry
-        </button>
+        <>
+          <Link className="btn emergency-btn" to="/appointments?emergency=1">
+            Emergency walk-in
+          </Link>
+          <button type="button" className="btn enquiries-new-button" onClick={() => setForm(emptyEnquiry)}>
+            New enquiry
+          </button>
+        </>
       }
     >
       <Messages error={error} isReady={Boolean(data)} />

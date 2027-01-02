@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="activity_low_stock" model="mail.activity.type">
+        <field name="name">Low Stock</field>
+        <field name="icon">fa-arrow-down</field>
+        <field name="decoration_type">danger</field>
+        <field name="res_model">product.product</field>
+    </record>
+    <record id="activity_high_stock" model="mail.activity.type">
+        <field name="name">High Stock</field>
+        <field name="icon">fa-arrow-up</field>
+        <field name="decoration_type">warning</field>
+        <field name="res_model">product.product</field>
+    </record>
+
+    <!-- Stock moves update the notifications straight away. This is for batches that expire. -->
+    <record id="cron_stock_notifications" model="ir.cron">
+        <field name="name">PashuMitra: stock notifications</field>
+        <field name="model_id" ref="model_pashu_stock"/>
+        <field name="state">code</field>
+        <field name="code">model._update_activities()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+    </record>
+</odoo>

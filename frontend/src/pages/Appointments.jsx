@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import BillButton from '../components/BillButton.jsx'
+import EmergencyPanel from '../components/EmergencyPanel.jsx'
 import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
 import PetSelect from '../components/PetSelect.jsx'
@@ -12,6 +13,9 @@ import { call } from '../odoo.js'
 import './Appointments.css'
 
 const PIXELS_PER_MINUTE = 2.1 // 20 minutes are 42px high
+
+// Brings a booking into view when it opens. Does nothing if it is already visible.
+const scrollToOpen = (node) => node?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 
 // '1:20 PM' as minutes since midnight
 function toMinutes(time) {
@@ -53,12 +57,14 @@ function StaffColumn({ person, opens, closes, picked, openId, canPick, onPick, o
           ))}
         {person.booked.map((booking) => {
           const from = toMinutes(booking.time)
-          const tone = person.on_leave ? 'alert' : booking.kind === 'consultation' ? 'vet' : 'groom'
+          const kind = booking.kind === 'consultation' ? 'vet' : 'groom'
+          const tone = person.on_leave ? 'alert' : booking.is_emergency ? 'emergency' : kind
           return (
             <button
               key={booking.id}
               type="button"
               className={`appt-booking appt-booking--${tone}${booking.id === openId ? ' is-open' : ''}`}
+              ref={booking.id === openId ? scrollToOpen : undefined}
               style={place(from, toMinutes(booking.end_time) - from)}
               onClick={() => onOpen(booking.id)}
             >
@@ -180,6 +186,7 @@ function Appointments() {
   const openId = Number(params.get('open')) || null
   const petId = Number(params.get('pet')) || null
   const canBook = can('front_desk', 'vet')
+  const isEmergency = can('front_desk') && params.has('emergency')
 
   const options = useLoad(() => call('pashu.app', 'options'))
   const services = (options.data || []).filter((product) => ['consultation', 'grooming'].includes(product.type))
@@ -211,6 +218,31 @@ function Appointments() {
     booking.setError('')
   }
 
+  // The emergency is checked in. If another booking made room, the front desk tells its owner.
+  function finishEmergency({ id, pet, time, staff, room, moved }) {
+    show({ day: today(), open: id, pet: null })
+    setNotice(
+      <>
+        <strong>{pet}</strong> is checked in for {time} with {staff}, {room}.
+        {moved && (
+          <span className="appt-moved">
+            {moved.pet} moved to {moved.time} with {moved.staff}. Tell {moved.owner}, {moved.phone || 'no phone number'}.
+            {moved.whatsapp && (
+              <a
+                href={`https://wa.me/${moved.whatsapp}?text=${encodeURIComponent(moved.message)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Send on WhatsApp
+              </a>
+            )}
+          </span>
+        )}
+      </>,
+    )
+    refresh()
+  }
+
   function refresh() {
     schedule.reload()
     conflicts.reload()
@@ -238,12 +270,17 @@ function Appointments() {
     ? [...new Set(data?.staff.filter((person) => person.role === data.staff.find((p) => !p.reason)?.role).map((p) => p.reason))]
     : []
 
-  // Starts at the opened booking, or at the first free time
+  // Starts at the opened booking, the first free time, or now for an emergency
   function scrollToStart(node) {
     if (!node || node.dataset.day === day) return
     node.dataset.day = day
     const start = node.querySelector('.is-open') || node.querySelector('.appt-slot')
     if (start) node.scrollTop = start.offsetTop - 40
+    else if (isEmergency) {
+      const now = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' })
+      const [hour, minute] = now.split(':').map(Number)
+      node.scrollTop = (hour * 60 + minute - 30 - opens) * PIXELS_PER_MINUTE
+    }
   }
 
   const opens = data ? toMinutes(data.opens) : 0
@@ -257,6 +294,18 @@ function Appointments() {
       subtitle={`${longDay(day)}${data ? `, open ${data.opens} to ${data.closes}` : ''}`}
       actions={
         <>
+          {can('front_desk') && (
+            <button
+              type="button"
+              className="btn emergency-btn"
+              onClick={() => {
+                setMoving(null)
+                show({ day: today(), open: null, pet: null, emergency: 1 })
+              }}
+            >
+              Emergency walk-in
+            </button>
+          )}
           <button type="button" className="btn-secondary" onClick={() => show({ day: addDays(day, -1), open: null })}>
             Day before
           </button>
@@ -301,7 +350,7 @@ function Appointments() {
                     closes={closes}
                     picked={slot}
                     openId={openId}
-                    canPick={canBook && !schedule.isLoading}
+                    canPick={canBook && !isEmergency && !schedule.isLoading}
                     onOpen={(id) => {
                       setMoving(null)
                       show({ open: id })
@@ -323,7 +372,8 @@ function Appointments() {
                 {notice}
               </div>
             )}
-            {opened && !moving && (
+            {isEmergency && <EmergencyPanel onDone={finishEmergency} onClose={() => show({})} />}
+            {opened && !moving && !isEmergency && (
               <BookingPanel
                 key={opened.id}
                 booking={opened}
@@ -340,7 +390,7 @@ function Appointments() {
                 }}
               />
             )}
-            {canBook && (!opened || moving) && (
+            {canBook && !isEmergency && (!opened || moving) && (
               <>
                 <h2>{moving ? `Change ${moving.pet}'s time` : 'Book a visit'}</h2>
                 {!moving && (
