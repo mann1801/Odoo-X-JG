@@ -1,0 +1,56 @@
+.reminder-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reminder {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+  border-top: 1px solid #e3eae7;
+}
+
+.reminder:last-child {
+  padding-bottom: 0;
+}
+
+.reminder-head,
+.reminder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.reminder-head {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.reminder-head > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.reminder-message {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ground);
+  font-size: 14px;
+}
+
+.reminder-undo {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -69,6 +69,14 @@ function ParentHome() {
         <Messages error={error} isReady={Boolean(data)} />
         {data && (
           <>
+            {data.reminders.map((reminder) => (
+              <div className="notice warn parent-reminder" key={reminder.id}>
+                <p>
+                  <strong>Reminder:</strong> {reminder.text}
+                </p>
+                {reminder.can_book && <Link to={`/book?pet=${reminder.pet_id}`}>Book a visit</Link>}
+              </div>
+            ))}
             <section className="card">
               <h2>Your appointments</h2>
               {data.appointments.map((appointment) => (

@@ -1,0 +1,24 @@
+.file-button {
+  position: relative;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+/* Hidden from view, but still reachable with the keyboard */
+.file-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.file-button:focus-within {
+  outline: 3px solid #e0a02e;
+  outline-offset: 2px;
+}
+
+.file-button.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

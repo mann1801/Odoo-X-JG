@@ -14,6 +14,7 @@ import NoRole from './pages/NoRole.jsx'
 import ParentBook from './pages/ParentBook.jsx'
 import ParentHome from './pages/ParentHome.jsx'
 import Pets from './pages/Pets.jsx'
+import Reminders from './pages/Reminders.jsx'
 import Styles from './pages/Styles.jsx'
 import Visit from './pages/Visit.jsx'
 import { homeFor, screens } from './screens.js'
@@ -46,6 +47,7 @@ function Screens() {
       <Route path="/booking-details/:enquiryId" element={only('/', <BookingDetails />)} />
       <Route path="/bookings" element={only('/bookings', <Bookings />)} />
       <Route path="/appointments" element={<Appointments />} />
+      <Route path="/reminders" element={only('/reminders', <Reminders />)} />
       <Route path="/visit" element={only('/visit', <Visit />)} />
       <Route path="/visit/:appointmentId" element={only('/visit', <Visit />)} />
       <Route path="/boarding" element={<Boarding />} />

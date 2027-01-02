@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
 import ParentLogin from '../components/ParentLogin.jsx'
+import PetFiles from '../components/PetFiles.jsx'
 import useSession from '../context/useSession.js'
 import { capital, plural, shortDay } from '../format.js'
 import useAction from '../hooks/useAction.js'
@@ -126,13 +127,16 @@ function PetDetails({ petId, onSaved }) {
   return (
     <section className="card pets-card pets-detail-card" aria-label="Pet details">
       <div className="pets-detail-head">
-        <div className="pets-detail-title-group">
-          <h2>{card.name}</h2>
-          <p className="muted">
-            {[card.breed || capital(card.species), card.age, card.weight_kg && `${card.weight_kg} kg`]
-              .filter(Boolean)
-              .join(', ')}
-          </p>
+        <div className="pets-detail-who">
+          {card.photo_url && <img className="pets-photo" src={card.photo_url} alt={card.name} />}
+          <div className="pets-detail-title-group">
+            <h2>{card.name}</h2>
+            <p className="muted">
+              {[card.breed || capital(card.species), card.age, card.weight_kg && `${card.weight_kg} kg`]
+                .filter(Boolean)
+                .join(', ')}
+            </p>
+          </div>
         </div>
         <div className="pets-detail-actions">
           {can('front_desk', 'vet') && (
@@ -184,6 +188,8 @@ function PetDetails({ petId, onSaved }) {
         </p>
         {can('front_desk') && <ParentLogin key={card.owner.id} owner={card.owner} />}
       </div>
+
+      <PetFiles card={card} canEdit={can('front_desk', 'vet')} onSaved={reload} />
 
       <div className="pets-section">
         <h3 className="pets-section-title">Full history</h3>
