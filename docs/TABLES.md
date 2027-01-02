@@ -236,7 +236,7 @@ Columns we added that are not links: `clinic_role` and `is_senior` on `hr_employ
 that points to `res_company`. Ours is called PashuMitra Pet Care. It uses rupees and Indian GST, and Odoo's sample company
 uses dollars. Our 9 tables don't have a `company_id`.
 
-**Low stock** comes from Odoo's reordering rules: `stock_warehouse_orderpoint` has a `product_id` and a minimum quantity.
+**Low stock** comes from Odoo's reordering rules: `stock_warehouse_orderpoint` has a `product_id`, a minimum and a maximum quantity. **High stock** is more than the maximum. The manager's notifications are rows in Odoo's `mail_activity`.
 
 ## Links that are not foreign keys
 

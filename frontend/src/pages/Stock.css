@@ -1,0 +1,35 @@
+.stock-table td,
+.stock-table tbody th {
+  vertical-align: middle;
+}
+
+.stock-type {
+  font-weight: 400;
+}
+
+.stock-limit {
+  width: 96px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--input-line);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.stock-error {
+  color: #7c240f;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.stock-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.stock-table .chip {
+  white-space: nowrap;
+}

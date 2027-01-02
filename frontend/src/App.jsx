@@ -15,6 +15,7 @@ import ParentBook from './pages/ParentBook.jsx'
 import ParentHome from './pages/ParentHome.jsx'
 import Pets from './pages/Pets.jsx'
 import Reminders from './pages/Reminders.jsx'
+import Stock from './pages/Stock.jsx'
 import Styles from './pages/Styles.jsx'
 import Visit from './pages/Visit.jsx'
 import { homeFor, screens } from './screens.js'
@@ -56,6 +57,7 @@ function Screens() {
       <Route path="/pets" element={<Pets />} />
       <Route path="/pets/:petId" element={<Pets />} />
       <Route path="/health-card/:petId" element={<HealthCard />} />
+      <Route path="/stock" element={only('/stock', <Stock />)} />
       <Route path="/dashboard" element={only('/dashboard', <Dashboard />)} />
       <Route path="/styles" element={<Styles />} />
       <Route path="*" element={home} />

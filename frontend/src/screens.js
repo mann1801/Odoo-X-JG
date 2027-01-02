@@ -10,6 +10,7 @@ export const screens = [
   { to: '/boarding', label: 'Boarding', roles: ALL },
   { to: '/bills', label: 'Bills', roles: ['front_desk'] },
   { to: '/pets', label: 'Pets and owners', roles: ALL },
+  { to: '/stock', label: 'Stock', roles: ['manager'] },
   { to: '/dashboard', label: 'Dashboard', roles: ['manager'] },
 ]
 

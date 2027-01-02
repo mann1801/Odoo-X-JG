@@ -8,12 +8,14 @@ from . import crm_lead
 from . import room
 from . import kennel
 from . import appointment
+from . import emergency
 from . import visit
 from . import prescription
 from . import vaccination
 from . import boarding
 from . import care_task
 from . import sale_order
+from . import stock
 from . import reminder
 from . import dashboard
 from . import sample_data
