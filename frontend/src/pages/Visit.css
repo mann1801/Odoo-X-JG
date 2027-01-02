@@ -1,0 +1,382 @@
+/* Styles specific to the Vet visit screen (docs/design/3-vet-visit.png) */
+
+@media (min-width: 801px) {
+  .layout:has(.visit-columns) {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .layout:has(.visit-columns) .page {
+    height: 100vh;
+    overflow: hidden;
+    gap: 14px;
+    padding: 20px 32px 18px;
+  }
+
+  .layout:has(.visit-columns) .page-header {
+    flex: 0 0 auto;
+    align-items: center;
+  }
+
+  .layout:has(.visit-columns) .page-header h1 {
+    font-family: var(--heading);
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+  }
+
+  .layout:has(.visit-columns) .page-header .muted {
+    margin-top: 2px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}
+
+.visit-slot-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--input-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-family: Figtree, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.visit-slot-btn:hover {
+  background: var(--ground);
+}
+
+.visit-slot-btn.active {
+  border-color: var(--green);
+  background: var(--green-light);
+  color: var(--green-dark);
+}
+
+.visit-columns {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(280px, 38fr) minmax(380px, 62fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.visit-card {
+  gap: 14px;
+  padding: 20px 22px;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.visit-card--notes {
+  gap: 12px;
+  padding: 18px 22px;
+}
+
+.visit-pet-header {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.visit-pet-header h2 {
+  font-family: var(--heading);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.visit-pet-header .muted {
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.visit-allergy-box {
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: #edf2f0;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.visit-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.visit-section-title {
+  margin: 0;
+  font-family: Figtree, system-ui, sans-serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.visit-weight-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  min-height: 104px;
+  padding-top: 8px;
+}
+
+.visit-weight-bar-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.visit-weight-value {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.visit-weight-bar {
+  width: 60px;
+  background: #6ea895;
+  border-radius: 2px 2px 0 0;
+}
+
+.visit-weight-label {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.visit-history-text {
+  color: #31423c;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.visit-notes-title {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.visit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.visit-row-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.visit-field {
+  gap: 4px;
+  font-family: Figtree, system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #43544e;
+}
+
+.visit-field input,
+.visit-field select,
+.visit-field textarea {
+  font-family: Figtree, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.visit-field input,
+.visit-field select {
+  min-height: 38px;
+  height: 38px;
+  padding: 0 11px;
+}
+
+.visit-field textarea {
+  min-height: 60px;
+  height: 60px;
+  padding: 8px 11px;
+  resize: none;
+}
+
+.visit-field.has-error input,
+.visit-field.has-error select,
+.visit-field.has-error textarea {
+  border-color: #c95238;
+  background: #fff9f7;
+}
+
+.visit-field.has-error input:focus-visible,
+.visit-field.has-error select:focus-visible,
+.visit-field.has-error textarea:focus-visible {
+  outline: 2px solid #d9745a;
+  outline-offset: 1px;
+}
+
+.visit-field-error {
+  margin-top: 1px;
+  color: #a63218;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.visit-field input:disabled,
+.visit-field select:disabled,
+.visit-field textarea:disabled {
+  background: #f4f7f6;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.visit-meds-table th,
+.visit-meds-table td {
+  padding: 7px 12px;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.visit-meds-table th:first-child,
+.visit-meds-table td:first-child {
+  padding-left: 0;
+}
+
+.visit-meds-table th:last-child,
+.visit-meds-table td:last-child {
+  padding-right: 0;
+}
+
+.visit-meds-table thead th {
+  border-bottom: 1px solid #c3d0cb;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #43544e;
+}
+
+.visit-meds-table tbody td,
+.visit-meds-table tbody th {
+  border-bottom: 1px solid #e3eae7;
+}
+
+.visit-med-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.visit-med-qty,
+.visit-med-stock {
+  white-space: nowrap;
+}
+
+.visit-med-remove {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.visit-med-remove:hover {
+  color: #7c240f;
+}
+
+.visit-med-remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.visit-left-btn {
+  align-self: flex-start;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 15px;
+  font-size: 13.5px;
+  margin-top: 2px;
+}
+
+.visit-vaccine-row {
+  display: grid;
+  grid-template-columns: minmax(170px, 40fr) minmax(220px, 60fr);
+  gap: 16px;
+  align-items: end;
+}
+
+.visit-vaccine-notice {
+  padding: 10px 14px;
+  font-size: 13.5px;
+  line-height: 1.38;
+}
+
+.visit-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding-top: 2px;
+}
+
+.visit-submit-btn {
+  min-height: 38px;
+  height: 38px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+.visit-status-notice {
+  padding: 7px 12px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+@media (max-width: 960px) {
+  .visit-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 800px) {
+  .visit-card {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+@media (max-width: 600px) {
+  .visit-row-two,
+  .visit-vaccine-row {
+    grid-template-columns: 1fr;
+  }
+
+  .visit-card {
+    padding: 18px;
+  }
+}
