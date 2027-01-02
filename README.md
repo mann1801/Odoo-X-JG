@@ -170,7 +170,14 @@ put them in a CSS file next to it. Tell the team before changing `index.css` or 
 ### See it inside Odoo
 Run `npm run build`, then install the module once with `./update.sh pashumitra` in `backend/` (or from
 **Apps** without Docker). Go to http://localhost:8069/pashumitra and log in with your Odoo user. Each user needs a
-clinic role: a manager sets it in Odoo, in **Settings > Users**.
+clinic role: a manager sets it in Odoo, in **Settings > Users**. The role also adds the clinic's company to the user.
+Vets and groomers also need their employee linked: **Employees > (the person) > Settings > Related User**.
+
+**Pet parents** have their own screens at the same address. The front desk opens **Pets and owners**, chooses a pet,
+clicks **Give pet parent a login** and shares the link. The parent chooses a password there, and later logs in with
+their phone number. The link starts with the address you opened, so for a parent's phone use the Mac's address, not
+`localhost`.
+
 After later changes, run `npm run build` and refresh. Git ignores the built files.
 
 ### Connect to Odoo

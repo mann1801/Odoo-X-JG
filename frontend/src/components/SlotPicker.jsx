@@ -1,16 +1,14 @@
 import { useState } from 'react'
 import { longDay, today } from '../format.js'
 import useLoad from '../hooks/useLoad.js'
-import { call } from '../odoo.js'
 import Messages from './Messages.jsx'
+import './SlotPicker.css'
 
-// Choose a free time for an enquiry. onPick gets { start, staff_id, room_id, label } or null.
-function SlotPicker({ serviceId, petId, temperament, picked, onPick }) {
-  const [day, setDay] = useState(today())
-  const { data, error, isLoading } = useLoad(
-    () => call('pashu.appointment', 'free_slots', [serviceId, day, petId || false, temperament || false]),
-    `${serviceId} ${day} ${petId} ${temperament}`,
-  )
+// Choose a free time. load(day) returns { staff }, and runs again when loadKey changes.
+// onPick gets { start, staff_id, room_id, label } or null.
+function SlotPicker({ load, loadKey, firstDay, picked, onPick }) {
+  const [day, setDay] = useState(firstDay || today())
+  const { data, error, isLoading } = useLoad(() => load(day), `${loadKey} ${day}`)
   const staff = (data?.staff || []).filter((person) => person.slots.length)
 
   return (
@@ -47,7 +45,7 @@ function SlotPicker({ serviceId, petId, temperament, picked, onPick }) {
                       start: slot.start,
                       staff_id: person.id,
                       room_id: slot.room_id,
-                      label: `${longDay(day)}, ${slot.time}, ${person.name}, ${slot.room}`,
+                      label: [longDay(day), slot.time, person.name, slot.room].filter(Boolean).join(', '),
                     })
                   }
                 >

@@ -22,6 +22,7 @@ Read `A ||--o{ B` as "one A has many B". The word on each line is the foreign ke
 ```mermaid
 erDiagram
     res_partner ||--o{ pashu_pet : owner_id
+    res_partner ||--o{ res_users : partner_id
     res_partner |o--o{ crm_lead : partner_id
     pashu_pet |o--o{ crm_lead : pet_id
     pashu_pet ||--o{ pashu_appointment : pet_id

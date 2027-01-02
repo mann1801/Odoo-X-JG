@@ -86,9 +86,15 @@ function BookIt({ enquiry, form, service, onBooked }) {
     <>
       {isVisit && (
         <SlotPicker
-          serviceId={service.id}
-          petId={enquiry.pet_id}
-          temperament={form.pet_temperament}
+          loadKey={`${service.id} ${enquiry.pet_id} ${form.pet_temperament}`}
+          load={(day) =>
+            call('pashu.appointment', 'free_slots', [
+              service.id,
+              day,
+              enquiry.pet_id || false,
+              form.pet_temperament || false,
+            ])
+          }
           picked={slot}
           onPick={setSlot}
         />

@@ -105,11 +105,16 @@ class Pet(models.Model):
         self.ensure_one()
         return bool(self.wellness_start and self.wellness_end and self.wellness_start <= day <= self.wellness_end)
 
+    def _get_photo_url(self):
+        self.ensure_one()
+        return f'/web/image/pashu.pet/{self.id}/image_512' if self.image_128 else False
+
     def health_card(self):
-        """API: everything about one pet on one page. Any staff member can see it."""
+        """API: everything about one pet on one page. For any staff member, and for the pet's own parent."""
         self.ensure_one()
         self.check_access('read')
         pet = self.sudo()  # groomers and caretakers can't open vet visits, but they can see the card
+        is_parent = self.env.user._is_portal()
         to_string = fields.Date.to_string
         vaccines = self.env['product.product'].sudo().search([
             ('clinic_type', '=', 'vaccine'), ('vaccine_species', 'in', (False, pet.species))])
@@ -124,10 +129,15 @@ class Pet(models.Model):
                 return self.env._("Booster")
             return self.env._("Dose %(number)s of %(total)s", number=number, total=total)
 
+        def get_file_url(file):
+            url = f'/web/content/{file.id}?download=true'
+            # Odoo opens a file for a pet parent only with the file's own secret
+            return f'{url}&access_token={file.generate_access_token()[0]}' if is_parent else url
+
         return {
             'id': pet.id,
             'name': pet.name,
-            'photo_url': f'/web/image/pashu.pet/{pet.id}/image_512' if pet.image_128 else False,
+            'photo_url': pet._get_photo_url(),
             'species': pet.species,
             'breed': pet.breed,
             'age': pet.age,
@@ -135,7 +145,10 @@ class Pet(models.Model):
             'weight_kg': pet.weight_kg,
             'allergies': pet.allergies,
             'temperament': pet.temperament,
-            'owner': {'id': pet.owner_id.id, 'name': pet.owner_id.name, 'phone': pet.owner_id.phone},
+            'owner': {
+                'id': pet.owner_id.id, 'name': pet.owner_id.name, 'phone': pet.owner_id.phone,
+                'has_login': bool(pet.owner_id.user_ids),
+            },
             'usual_vet': pet.usual_vet_id.name,
             'wellness_plan_until': to_string(pet.wellness_end) if pet.has_wellness_plan else False,
             'next_vaccine': {
@@ -166,7 +179,7 @@ class Pet(models.Model):
                 'vet': visit.vet_id.name,
                 'symptoms': visit.symptoms,
                 'diagnosis': visit.diagnosis,
-                'notes': visit.notes,
+                'notes': False if is_parent else visit.notes,  # the vet's own notes
                 'weight_kg': visit.weight_kg,
                 'medicines': [{
                     'name': line.product_id.name, 'dosage': line.dosage, 'quantity': line.quantity,
@@ -180,7 +193,7 @@ class Pet(models.Model):
                 'state': stay.state,
             } for stay in pet.boarding_ids if stay.state != 'cancelled'],
             'documents': [{
-                'id': file.id, 'name': file.name, 'url': f'/web/content/{file.id}?download=true',
+                'id': file.id, 'name': file.name, 'url': get_file_url(file),
             } for file in self.env['ir.attachment'].sudo().search([
                 ('res_model', '=', self._name), ('res_id', '=', pet.id), ('res_field', '=', False)])],
         }

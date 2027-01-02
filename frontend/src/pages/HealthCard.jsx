@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import Messages from '../components/Messages.jsx'
+import useSession from '../context/useSession.js'
 import { capital, longDay, shortDay } from '../format.js'
 import useLoad from '../hooks/useLoad.js'
 import { call } from '../odoo.js'
@@ -13,9 +14,10 @@ const STATUS = {
 }
 
 // Design: docs/design/health-card.png
-// Made for a phone, so it has no side menu. Staff open it and show it to the pet's owner.
+// Made for a phone, so it has no side menu. Staff can print it, and pet parents open it themselves.
 function HealthCard() {
   const petId = Number(useParams().petId)
+  const isParent = useSession().can('pet_parent')
   const { data: card, error } = useLoad(() => call('pashu.pet', 'health_card', [[petId]]), petId)
   if (!card) {
     return (
@@ -134,8 +136,8 @@ function HealthCard() {
           <button type="button" className="btn-secondary" onClick={() => window.print()}>
             Print or save as PDF
           </button>
-          <Link className="btn-secondary" to={`/pets/${card.id}`}>
-            Back to the pet
+          <Link className="btn-secondary" to={isParent ? '/' : `/pets/${card.id}`}>
+            {isParent ? 'Back' : 'Back to the pet'}
           </Link>
         </div>
       </main>

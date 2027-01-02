@@ -4,7 +4,7 @@ React calls Odoo at one address, `/web/dataset/call_kw`. The helper in `frontend
 
 - [Before you start](#before-you-start)
 - [Every API at a glance](#every-api-at-a-glance)
-- [Enquiries](#enquiries), [Appointments](#appointments), [Pets](#pets), [Boarding](#boarding), [Bills](#bills), [Dashboard](#dashboard)
+- [Enquiries](#enquiries), [Appointments](#appointments), [Pets](#pets), [Boarding](#boarding), [Bills](#bills), [Dashboard](#dashboard), [Pet parents](#pet-parents)
 - [Lists, adding and editing](#lists-adding-and-editing)
 - [Dates and times](#dates-and-times)
 - [Who can call what](#who-can-call-what)
@@ -18,7 +18,7 @@ React calls Odoo at one address, `/web/dataset/call_kw`. The helper in `frontend
    ```
 
 2. Open the React address and log in on our own login screen, with your Odoo user. The user needs a clinic role:
-   a manager sets it in Odoo, in **Settings > Users**.
+   a manager sets it in Odoo, in **Settings > Users**. This also adds the clinic's company to the user.
 3. Call an API:
 
    ```js
@@ -68,6 +68,10 @@ try {
 | Bills | `sale.order` | `pay` | Records cash, card or UPI |
 | Dashboard | `pashu.dashboard` | `dashboard` | All the numbers for some dates |
 | Dashboard | `pashu.dashboard` | `alerts` | What needs attention now |
+| Pets | `res.partner` | `invite_to_app` | Gives a pet parent a login, or a new password link |
+| Pet parent | `pashu.parent` | `home` | Their pets, coming appointments and the services to book |
+| Pet parent | `pashu.parent` | `free_times` | Free times of one day for their pet |
+| Pet parent | `pashu.parent` | `book`, `move` | Books a free time, or moves an appointment |
 
 ## Enquiries
 
@@ -181,7 +185,7 @@ const card = await call('pashu.pet', 'health_card', [[petId]])
 {
   "id": 11, "name": "Chiku", "photo_url": false, "species": "dog", "breed": "Indie", "age": "1 month",
   "birth_date": "2026-11-03", "weight_kg": 3.5, "allergies": false, "temperament": "calm",
-  "owner": { "id": 96, "name": "Yash Solanki", "phone": "+91 90000 00099" },
+  "owner": { "id": 96, "name": "Yash Solanki", "phone": "+91 90000 00099", "has_login": false },
   "usual_vet": false, "wellness_plan_until": false,
   "next_vaccine": { "vaccine": "7-in-1 Vaccine", "dose": "Dose 2 of 3", "due_on": "2027-01-23", "status": "ok" },
   "next_appointment": false,
@@ -199,6 +203,8 @@ const card = await call('pashu.pet', 'health_card', [[petId]])
 ```
 
 Vaccine `status` is `ok`, `due_soon` (within 7 days), `overdue`, or `done` for older doses.
+
+A pet parent can open the card of their own pets. The vet's private `notes` are then `false`.
 
 **To save a vet visit** with its medicines and vaccines in one call (`0` means "add a new row"):
 
@@ -370,6 +376,41 @@ const alerts = await call('pashu.dashboard', 'alerts')
 - **`level`**: `urgent` or `soon`. Urgent ones come first.
 - **`model` and `ids`** are the records it is about.
 
+## Pet parents
+
+A pet parent is an Odoo **portal user** linked to the pets' owner. They can only read their own pets. Everything else
+goes through `pashu.parent`, which always starts from the logged-in parent's family.
+
+### `invite_to_app`
+
+For the front desk. Nothing is sent: share the link with the parent. It works once, for 6 days.
+
+```js
+const invite = await call('res.partner', 'invite_to_app', [[ownerId]])
+// { name: 'Nisha Patel', login: '9000000001', token: '...' }
+const link = `${window.location.origin}/pashumitra#/join/${invite.token}`
+```
+
+Call it again when the parent forgot the password. The owner needs a pet and a 10-digit phone number.
+
+The link opens `ChoosePassword.jsx`. It uses two addresses that work without a login: `/pashumitra/invitation` (whose
+link it is) and `/pashumitra/choose_password`.
+
+### `home`, `free_times`, `book` and `move`
+
+```js
+const home = await call('pashu.parent', 'home')
+const day = await call('pashu.parent', 'free_times', [petId, serviceId, '2027-01-04'])
+const { id: staffId, slots } = day.staff[0]
+const booked = await call('pashu.parent', 'book', [petId, serviceId, slots[0].start, staffId], { reason: 'Ear check' })
+await call('pashu.parent', 'move', [booked.id, slots[1].start, staffId])
+```
+
+- `home` gives `name`, `pets` (with `next_vaccine`), `appointments` (with `can_move`) and `services` (with `minutes`).
+- `free_times` gives `day` and `staff`, each with `slots` of `{ start, time }`. It never shows other families' bookings.
+- `book` and `move` give the appointment, and refuse a time that was just taken. Odoo chooses the room.
+- Only a booked appointment that hasn't started can be moved. To cancel, parents call the clinic.
+
 ## Lists, adding and editing
 
 Odoo already has these for every table:
@@ -428,3 +469,6 @@ Odoo checks the role on every call, so hiding a button in React is only for a cl
 
 `frontend/src/screens.js` lists the menu and the roles for each screen. In a component, `useSession()` gives the
 logged-in user and their roles: `front_desk`, `vet`, `groomer`, `caretaker` and `manager`. A manager has every role.
+
+A **pet parent** has the role `pet_parent` and none of the screens above. They see their own pets and health cards, and
+book or move their own appointments.

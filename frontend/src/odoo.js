@@ -39,10 +39,12 @@ export async function call(model, method, args = [], kwargs = {}) {
 export const list = (model, fields, domain = [], options = {}) =>
   call(model, 'search_read', [domain, fields], options)
 
-// { db, user }: user is false for a visitor, or { id, name, roles, role_name }
+// { db, user }: user is false for a visitor, or { id, name, roles, role_name }. A pet parent's role is 'pet_parent'
 export const getSession = () => post('/pashumitra/session', {})
 
-export async function logIn(login, password) {
+export async function logIn(name, password) {
+  // Pet parents log in with their phone number: +91 90000 00001 and 9000000001 are the same
+  const login = /^[+\d\s()-]{10,}$/.test(name) ? name.replace(/\D/g, '').slice(-10) : name
   const { db } = await getSession()
   try {
     const { uid } = await post('/web/session/authenticate', { db, login, password })
@@ -52,5 +54,9 @@ export async function logIn(login, password) {
   }
   return (await getSession()).user
 }
+
+// The link a pet parent gets from the front desk: { name, login }
+export const getInvitation = (token) => post('/pashumitra/invitation', { token })
+export const choosePassword = (token, password) => post('/pashumitra/choose_password', { token, password })
 
 export const logOut = () => post('/web/session/destroy', {})

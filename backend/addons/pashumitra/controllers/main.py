@@ -1,3 +1,4 @@
+from odoo.exceptions import UserError
 from odoo.http import Controller, request, route
 from odoo.tools import file_open
 
@@ -32,6 +33,21 @@ class PashuMitra(Controller):
             'db': request.db,
             'user': False if user._is_public() else request.env['pashu.app'].who_am_i(),
         }
+
+    @route('/pashumitra/invitation', type='jsonrpc', auth='public', readonly=True)
+    def invitation(self, token):
+        """Who a pet parent's invitation link is for."""
+        user = request.env['res.partner']._get_invited_parent(token)
+        return {'name': user.name, 'login': user.login}
+
+    @route('/pashumitra/choose_password', type='jsonrpc', auth='public')
+    def choose_password(self, token, password):
+        """The pet parent chooses a password. The link stops working after this."""
+        request.env['res.partner']._get_invited_parent(token)
+        if not isinstance(password, str) or len(password) < 8:
+            raise UserError(request.env._("Use at least 8 characters for the password."))
+        request.env['res.users'].sudo().signup({'password': password}, token)
+        return True
 
     @route('/pashumitra/bill/<int:bill_id>.pdf', type='http', auth='user', methods=['GET'])
     def bill_pdf(self, bill_id):

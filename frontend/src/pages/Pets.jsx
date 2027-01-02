@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import ParentLogin from '../components/ParentLogin.jsx'
 import useSession from '../context/useSession.js'
 import { capital, plural, shortDay } from '../format.js'
 import useAction from '../hooks/useAction.js'
@@ -181,6 +182,7 @@ function PetDetails({ petId, onSaved }) {
         <p className="pets-family-text">
           {card.owner.name}, {card.owner.phone || 'no phone'}. Pets: {family.map((pet) => pet.name).join(', ')}
         </p>
+        {can('front_desk') && <ParentLogin key={card.owner.id} owner={card.owner} />}
       </div>
 
       <div className="pets-section">
