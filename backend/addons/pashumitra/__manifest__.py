@@ -1,12 +1,14 @@
 {
     'name': 'PashuMitra',
     'summary': 'Pet clinic, grooming and boarding',
-    'version': '20.0.3.1.0',
+    'version': '20.0.3.2.0',
     'author': 'Odoo X JG',
     'category': 'Services',
     'license': 'LGPL-3',
     'depends': [
         'web',
+        'portal',           # logins for pet parents
+        'auth_signup',      # the link where they choose a password
         'crm',              # enquiries
         'hr_holidays',      # staff and their leave
         'sale_management',  # bills

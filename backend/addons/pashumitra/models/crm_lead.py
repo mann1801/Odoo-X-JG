@@ -4,7 +4,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import html2plaintext, plaintext2html
 
-from .common import SPECIES, TEMPERAMENTS, time_label, to_clinic_time
+from .common import SPECIES, TEMPERAMENTS, phone_digits, time_label, to_clinic_time
 
 OWNER_AND_PET = [
     'contact_name', 'phone', 'pet_name', 'pet_species', 'pet_breed', 'pet_birth_date', 'pet_weight_kg',
@@ -115,8 +115,8 @@ class CrmLead(models.Model):
         if 'notes' in values:
             vals['description'] = plaintext2html(values['notes']) if values['notes'] else False
         if vals.get('phone'):
-            digits = ''.join(filter(str.isdigit, vals['phone']))[-10:]
-            if len(digits) < 10:
+            digits = phone_digits(vals['phone'])
+            if not digits:
                 raise UserError(self.env._("Enter a 10-digit phone number."))
             vals['phone'] = f'+91 {digits[:5]} {digits[5:]}'
         if lead:
@@ -224,8 +224,8 @@ class CrmLead(models.Model):
     def _find_owner_by_phone(self):
         """Compare the last 10 digits, so "+91 90000 00001" and "9000000001" are the same number."""
         Partner = self.env['res.partner']
-        digits = ''.join(filter(str.isdigit, self.phone or ''))[-10:]
-        if len(digits) < 10:
+        digits = phone_digits(self.phone)
+        if not digits:
             return Partner
         self.env['res.partner'].flush_model(['phone', 'active'])
         self.env.cr.execute("""

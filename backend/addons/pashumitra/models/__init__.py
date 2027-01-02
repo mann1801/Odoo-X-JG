@@ -3,6 +3,7 @@ from . import product_template
 from . import hr_employee
 from . import pet
 from . import res_partner
+from . import res_users
 from . import crm_lead
 from . import room
 from . import kennel
@@ -16,3 +17,4 @@ from . import sale_order
 from . import dashboard
 from . import sample_data
 from . import app
+from . import pet_parent

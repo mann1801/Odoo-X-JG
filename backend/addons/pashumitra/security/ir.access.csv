@@ -3,6 +3,7 @@ pet_staff,Staff see pets,pashu.pet,pashumitra.group_staff,r,
 pet_front_desk,Front desk adds and edits pets,pashu.pet,pashumitra.group_front_desk,cu,
 pet_vet,Vets add and edit pets,pashu.pet,pashumitra.group_vet,cu,
 pet_manager,Manager controls pets,pashu.pet,pashumitra.group_manager,crud,
+pet_parent,Pet parents see their own pets,pashu.pet,base.group_portal,r,"[('owner_id', '=', user.partner_id.id)]"
 room_staff,Staff see rooms,pashu.room,pashumitra.group_staff,r,
 room_manager,Manager controls rooms,pashu.room,pashumitra.group_manager,crud,
 kennel_staff,Staff see kennels,pashu.kennel,pashumitra.group_staff,r,

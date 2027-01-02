@@ -317,3 +317,20 @@
     padding: 16px;
   }
 }
+
+.pets-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pets-invite input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #9cc4b6;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}

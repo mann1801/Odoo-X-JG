@@ -17,9 +17,11 @@ class ClinicApp(models.AbstractModel):
 
     @api.model
     def who_am_i(self):
-        """API: the logged-in user and their roles. A manager has every role."""
+        """API: the logged-in user and their roles. A manager has every staff role."""
         user = self.env.user
         roles = [role for role, _label in ROLES if user.has_group(f'pashumitra.group_{role}')]
+        if user._is_portal():
+            return {'id': user.id, 'name': user.name, 'roles': ['pet_parent'], 'role_name': self.env._("Pet Parent")}
         return {
             'id': user.id,
             'name': user.name,

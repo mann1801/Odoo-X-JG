@@ -1,5 +1,4 @@
 from odoo import api, models
-from odoo.fields import Command
 from odoo.tools import file_open
 from odoo.tools.binary import BinaryBytes
 
@@ -51,11 +50,7 @@ class ResCompany(models.Model):
         if not settings.get_str('report.url'):
             settings.set_str('report.url', 'http://localhost:8069')
 
-        users = self.env.ref('pashumitra.group_staff').sudo().all_user_ids
-        users.filtered(lambda user: clinic not in user.company_ids).write({
-            'company_ids': [Command.link(clinic.id)],
-            'company_id': clinic.id,
-        })
+        self.env.ref('pashumitra.group_staff').sudo().all_user_ids._join_clinic()
         staff = self.env['hr.employee'].sudo().search([
             ('clinic_role', '!=', False), ('company_id', '!=', clinic.id)])
         if staff:

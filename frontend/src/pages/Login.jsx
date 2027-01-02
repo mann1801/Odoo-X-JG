@@ -2,7 +2,7 @@ import { useState } from 'react'
 import useAction from '../hooks/useAction.js'
 import './Login.css'
 
-// Staff use the same email and password as in Odoo.
+// Staff use the same email and password as in Odoo. Pet parents use their phone number.
 function Login({ onLogin }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -13,7 +13,7 @@ function Login({ onLogin }) {
       <section className="card login-card" aria-labelledby="login-title">
         <header className="login-header">
           <h1 id="login-title">PashuMitra</h1>
-          <p className="muted">Log in to the clinic</p>
+          <p className="muted">For clinic staff and pet parents</p>
         </header>
 
         <form
@@ -24,7 +24,7 @@ function Login({ onLogin }) {
           }}
         >
           <label className="field">
-            Email
+            Email or phone number
             <input
               type="text"
               required
@@ -56,6 +56,7 @@ function Login({ onLogin }) {
           <button type="submit" className="btn login-submit" disabled={isBusy}>
             {isBusy ? 'Logging in…' : 'Log in'}
           </button>
+          <p className="muted">Forgot your password? Ask the clinic for a new link.</p>
         </form>
       </section>
     </main>

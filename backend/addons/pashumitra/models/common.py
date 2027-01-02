@@ -20,6 +20,12 @@ def to_utc(value):
     return value.replace(tzinfo=CLINIC_TZ).astimezone(UTC).replace(tzinfo=None)
 
 
+def phone_digits(phone):
+    """The last 10 digits, so "+91 90000 00001" and "9000000001" are the same number. Empty if there aren't 10."""
+    digits = ''.join(filter(str.isdigit, phone or ''))[-10:]
+    return digits if len(digits) == 10 else ''
+
+
 def clinic_today():
     """Today's date at the clinic, whatever timezone the user has."""
     return datetime.now(CLINIC_TZ).date()
