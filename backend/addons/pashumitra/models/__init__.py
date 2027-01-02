@@ -14,6 +14,7 @@ from . import vaccination
 from . import boarding
 from . import care_task
 from . import sale_order
+from . import reminder
 from . import dashboard
 from . import sample_data
 from . import app

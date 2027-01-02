@@ -16,6 +16,7 @@
                             <field name="given_on"/>
                             <field name="dose_no"/>
                             <field name="next_due_on"/>
+                            <field name="reminded_at" readonly="1" invisible="not reminded_at"/>
                         </group>
                     </group>
                 </sheet>
@@ -38,6 +39,7 @@
                 <field name="is_latest" column_invisible="1"/>
                 <field name="due_status" widget="badge" invisible="not is_latest" decoration-success="due_status == 'ok'"
                     decoration-warning="due_status == 'due_soon'" decoration-danger="due_status == 'overdue'"/>
+                <field name="reminded_at" optional="show"/>
             </list>
         </field>
     </record>

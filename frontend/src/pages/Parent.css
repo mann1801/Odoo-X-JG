@@ -93,3 +93,17 @@
   border-top: 1px solid #d5dfdb;
   background: #fff;
 }
+
+.parent-reminder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.parent-reminder a {
+  flex: none;
+  color: inherit;
+  font-weight: 600;
+  line-height: 32px;
+}

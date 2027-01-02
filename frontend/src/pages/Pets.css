@@ -334,3 +334,34 @@
   font: inherit;
   font-size: 14px;
 }
+
+.pets-detail-who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pets-photo {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.pets-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e3eae7;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.pets-file-confirm {
+  display: flex;
+  gap: 12px;
+}

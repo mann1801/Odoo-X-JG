@@ -1,9 +1,17 @@
+import base64
+import binascii
+
 from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
+from odoo.tools.binary import BinaryBytes
+from odoo.tools.mimetypes import guess_mimetype
 
 from .common import SPECIES, TEMPERAMENTS, clinic_today, time_label, to_clinic_time
+
+PHOTO_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
+MAX_FILE_MB = 10
 
 
 class Pet(models.Model):
@@ -107,7 +115,54 @@ class Pet(models.Model):
 
     def _get_photo_url(self):
         self.ensure_one()
-        return f'/web/image/pashu.pet/{self.id}/image_512' if self.image_128 else False
+        if not self.image_128:
+            return False
+        # The address changes with the pet, so browsers never show an old photo
+        return f'/web/image/pashu.pet/{self.id}/image_512?unique={int(self.write_date.timestamp())}'
+
+    def _read_upload(self, data, types, problem):
+        """Decode a file from React. Odoo looks inside the file, so a wrong name can't hide its real type."""
+        self.ensure_one()
+        self.check_access('write')
+        try:
+            content = base64.b64decode(data, validate=True)
+        except (TypeError, ValueError, binascii.Error):
+            content = b''
+        if len(content) > MAX_FILE_MB * 1024 * 1024:
+            raise UserError(self.env._("This file is too big. The limit is %s MB.", MAX_FILE_MB))
+        if guess_mimetype(content) not in types:
+            raise UserError(problem)
+        return content
+
+    def save_photo(self, data):
+        """API: add or change the pet's photo. Returns its new address."""
+        content = self._read_upload(data, PHOTO_TYPES, self.env._("Choose a JPG, PNG or WebP photo."))
+        self.image_1920 = BinaryBytes(content)
+        self.flush_recordset()
+        return self._get_photo_url()
+
+    def _get_certificates(self):
+        return self.env['ir.attachment'].sudo().search([
+            ('res_model', '=', self._name), ('res_id', '=', self.id), ('res_field', '=', False)])
+
+    def add_certificate(self, name, data):
+        """API: keep a vaccination certificate, as a PDF or a photo. The pet parent sees it on the health card."""
+        content = self._read_upload(
+            data, PHOTO_TYPES | {'application/pdf'}, self.env._("Choose a PDF, or a JPG, PNG or WebP photo."))
+        if any(file.raw.content == content for file in self._get_certificates()):
+            raise UserError(self.env._("%s already has this file.", self.name))
+        name = str(name or '').strip()[-100:] or self.env._("Certificate")
+        return self.env['ir.attachment'].sudo().create({
+            'name': name, 'raw': content, 'res_model': self._name, 'res_id': self.id}).id
+
+    def remove_certificate(self, file_id):
+        """API: delete a certificate, for example one added to the wrong pet."""
+        self.ensure_one()
+        self.check_access('write')
+        file = self._get_certificates().filtered(lambda f: f.id == file_id)
+        if not file:
+            raise UserError(self.env._("This file was already removed."))
+        return file.unlink()
 
     def health_card(self):
         """API: everything about one pet on one page. For any staff member, and for the pet's own parent."""
@@ -194,6 +249,5 @@ class Pet(models.Model):
             } for stay in pet.boarding_ids if stay.state != 'cancelled'],
             'documents': [{
                 'id': file.id, 'name': file.name, 'url': get_file_url(file),
-            } for file in self.env['ir.attachment'].sudo().search([
-                ('res_model', '=', self._name), ('res_id', '=', pet.id), ('res_field', '=', False)])],
+            } for file in self._get_certificates()],
         }

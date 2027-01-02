@@ -206,16 +206,14 @@ class Dashboard(models.AbstractModel):
 
     @api.model
     def _get_reminder_alerts(self):
-        """Owners to remind today about tomorrow's appointment."""
+        """Owners who still need a reminder about tomorrow's appointment."""
         tomorrow = clinic_today() + timedelta(days=1)
         return [self._alert(
             'reminder', 'soon', self.env._("Remind %s", a.owner_id.name),
             self.env._("%(pet)s: %(service)s tomorrow at %(time)s. Phone %(phone)s.", pet=a.pet_id.name,
                        service=a.service_id.name, time=time_label(to_clinic_time(a.start)), phone=a.owner_phone or "-"),
             a, tomorrow,
-        ) for a in self.env['pashu.appointment'].search([
-            ('state', '=', 'booked'), ('start', '>=', to_utc(datetime.combine(tomorrow, time()))),
-            ('start', '<', to_utc(datetime.combine(tomorrow + timedelta(days=1), time())))], order='start')]
+        ) for a in self.env['pashu.reminder']._get_appointments() if not a.reminded_at]
 
     @api.model
     def _get_stock_alerts(self):
