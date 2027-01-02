@@ -1,84 +1,8 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Page from '../components/Page.jsx'
+import useEnquiries from '../context/useEnquiries.js'
 import './Enquiries.css'
-
-const initialEnquiries = [
-  {
-    id: 1,
-    owner: 'Yash Solanki',
-    phone: '90000 00099',
-    pet: 'Chiku',
-    breed: 'Indie',
-    wants: 'Vet consultation',
-    source: 'Call',
-    status: 'New',
-    age: '2 months',
-    weight: '3.2 kg',
-    temperament: 'Calm',
-    allergies: 'None known',
-    notes: 'Newly adopted, asking about first vaccinations.',
-  },
-  {
-    id: 2,
-    owner: 'Arjun Desai',
-    phone: '90000 00002',
-    pet: 'Goldie',
-    breed: 'Golden Retriever',
-    wants: 'Boarding',
-    source: 'Walk-in',
-    status: 'Converted',
-    age: '',
-    weight: '',
-    temperament: '',
-    allergies: '',
-    notes: '',
-  },
-  {
-    id: 3,
-    owner: 'Sneha Rao',
-    phone: '90000 00007',
-    pet: 'Coco',
-    breed: 'Pug',
-    wants: 'Full grooming',
-    source: 'WhatsApp',
-    status: 'Converted',
-    age: '',
-    weight: '',
-    temperament: '',
-    allergies: '',
-    notes: '',
-  },
-  {
-    id: 4,
-    owner: 'Priya Nair',
-    phone: '90000 00005',
-    pet: 'Misty',
-    breed: 'Persian',
-    wants: 'Boarding',
-    source: 'Call',
-    status: 'Converted',
-    age: '',
-    weight: '',
-    temperament: '',
-    allergies: '',
-    notes: '',
-  },
-  {
-    id: 5,
-    owner: 'Caller 3',
-    phone: '91000 00003',
-    pet: 'Not given',
-    breed: '',
-    wants: 'Full grooming',
-    source: 'Call',
-    status: 'Lost',
-    age: '',
-    weight: '',
-    temperament: '',
-    allergies: '',
-    notes: '',
-  },
-]
 
 const filters = ['All', 'New', 'Converted', 'Lost']
 const emptyForm = {
@@ -96,9 +20,8 @@ const emptyForm = {
 }
 
 function Enquiries() {
-  const [enquiries, setEnquiries] = useState(initialEnquiries)
+  const { enquiries, setEnquiries } = useEnquiries()
   const [activeFilter, setActiveFilter] = useState('All')
-  const [selectedId, setSelectedId] = useState(1)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState(emptyForm)
 
@@ -117,7 +40,6 @@ function Enquiries() {
 
   const visibleEnquiries =
     activeFilter === 'All' ? enquiries : enquiries.filter((enquiry) => enquiry.status === activeFilter)
-  const selectedEnquiry = enquiries.find((enquiry) => enquiry.id === selectedId)
 
   function openForm() {
     setForm(emptyForm)
@@ -151,15 +73,8 @@ function Enquiries() {
       status: 'New',
     }
     setEnquiries((current) => [...current, newEnquiry])
-    setSelectedId(newEnquiry.id)
     setActiveFilter('All')
     closeForm()
-  }
-
-  function updateStatus(status) {
-    setEnquiries((current) =>
-      current.map((enquiry) => (enquiry.id === selectedId ? { ...enquiry, status } : enquiry)),
-    )
   }
 
   function field(name, label, options) {
@@ -221,7 +136,7 @@ function Enquiries() {
         </button>
       }
     >
-      <div className="enquiries-content">
+      <div className={`enquiries-content${showForm ? ' has-form' : ''}`}>
         <section className="card enquiry-list-card" aria-label="Enquiry list">
           <div className="enquiry-filters" role="group" aria-label="Filter enquiries">
             {filters.map((filter) => (
@@ -249,18 +164,15 @@ function Enquiries() {
               </thead>
               <tbody>
                 {visibleEnquiries.map((enquiry) => (
-                  <tr key={enquiry.id} className={selectedId === enquiry.id ? 'is-selected' : ''}>
+                  <tr key={enquiry.id}>
                     <td>
-                      <button
-                        type="button"
+                      <Link
                         className="owner-link"
-                        onClick={() => {
-                          setSelectedId(enquiry.id)
-                          setShowForm(false)
-                        }}
+                        to={`/booking-details/${enquiry.id}`}
+                        onClick={() => setShowForm(false)}
                       >
                         {enquiry.owner}
-                      </button>
+                      </Link>
                       <span className="owner-phone">{enquiry.phone}</span>
                     </td>
                     <td>
@@ -288,7 +200,7 @@ function Enquiries() {
           </div>
         </section>
 
-        {showForm ? (
+        {showForm && (
           <section className="card enquiry-side-card enquiry-form-card">
             <h2>New enquiry</h2>
             <form className="enquiry-form" onSubmit={saveEnquiry}>
@@ -317,67 +229,6 @@ function Enquiries() {
                 </button>
               </div>
             </form>
-          </section>
-        ) : selectedEnquiry ? (
-          <section className="card enquiry-side-card" aria-label="Selected enquiry details">
-            <div className="enquiry-detail-heading">
-              <h2>{selectedEnquiry.pet}</h2>
-              <span className={`enquiry-status status-${selectedEnquiry.status.toLowerCase()}`}>
-                {selectedEnquiry.status}
-              </span>
-            </div>
-            <p className="enquiry-owner-line">
-              {selectedEnquiry.owner}, {selectedEnquiry.phone}
-            </p>
-            <dl className="pet-details">
-              <div>
-                <dt>Breed</dt>
-                <dd>{selectedEnquiry.breed || 'Not given'}</dd>
-              </div>
-              <div>
-                <dt>Age</dt>
-                <dd>{selectedEnquiry.age || 'Not given'}</dd>
-              </div>
-              <div>
-                <dt>Weight</dt>
-                <dd>{selectedEnquiry.weight || 'Not given'}</dd>
-              </div>
-              <div>
-                <dt>Temperament</dt>
-                <dd>{selectedEnquiry.temperament || 'Not given'}</dd>
-              </div>
-              <div>
-                <dt>Allergies</dt>
-                <dd>{selectedEnquiry.allergies || 'Not given'}</dd>
-              </div>
-              <div>
-                <dt>Wants</dt>
-                <dd>{selectedEnquiry.wants}</dd>
-              </div>
-            </dl>
-            {selectedEnquiry.notes && <p className="enquiry-notes">{selectedEnquiry.notes}</p>}
-            <div className="enquiry-detail-actions">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => updateStatus('Converted')}
-                disabled={selectedEnquiry.status === 'Converted'}
-              >
-                Convert to booking
-              </button>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => updateStatus('Lost')}
-                disabled={selectedEnquiry.status === 'Lost'}
-              >
-                Mark as lost
-              </button>
-            </div>
-          </section>
-        ) : (
-          <section className="card enquiry-side-card enquiry-empty-detail">
-            <p>Select an enquiry to see its details.</p>
           </section>
         )}
       </div>

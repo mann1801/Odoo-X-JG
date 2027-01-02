@@ -147,6 +147,7 @@ Each screen has its own file, so we don't edit the same one:
 | Screen | File in `frontend/src/pages/` | Picture in `docs/design/` |
 |---|---|---|
 | Enquiries | `Enquiries.jsx` | `1-enquiries.png` |
+| Bookings | `Bookings.jsx` | - |
 | Appointments | `Appointments.jsx` | `2-appointments.png` |
 | Vet visit | `Visit.jsx` | `3-vet-visit.png` |
 | Boarding | `Boarding.jsx` | `4-boarding.png` |

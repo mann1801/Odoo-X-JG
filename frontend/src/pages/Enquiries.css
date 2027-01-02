@@ -4,9 +4,13 @@
 
 .enquiries-content {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 20px;
+}
+
+.enquiries-content.has-form {
+  grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr);
 }
 
 .enquiry-list-card {
@@ -138,58 +142,10 @@
   padding: 20px;
 }
 
-.enquiry-detail-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.enquiry-detail-heading .enquiry-status {
-  display: none;
-}
-
-.enquiry-owner-line {
-  margin-top: -10px;
-  color: var(--muted);
-}
-
-.pet-details {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 20px;
-  margin: 0;
-}
-
-.pet-details dt {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.pet-details dd {
-  margin: 0;
-  font-weight: 600;
-}
-
-.enquiry-notes {
-  margin-top: 0;
-}
-
-.enquiry-detail-actions,
 .enquiry-form-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.enquiry-detail-actions .btn,
-.enquiry-detail-actions .btn-secondary {
-  min-height: 42px;
-  padding: 0 16px;
-}
-
-.enquiry-empty-detail {
-  color: var(--muted);
 }
 
 .enquiry-form-card h2 {
@@ -236,7 +192,8 @@
 }
 
 @media (max-width: 1050px) {
-  .enquiries-content {
+  .enquiries-content,
+  .enquiries-content.has-form {
     grid-template-columns: minmax(0, 1fr);
   }
 }
