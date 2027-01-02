@@ -1,7 +1,7 @@
 {
     'name': 'PashuMitra',
     'summary': 'Pet clinic, grooming and boarding',
-    'version': '20.0.3.4.0',
+    'version': '20.0.3.5.0',
     'author': 'Odoo X JG',
     'category': 'Services',
     'license': 'LGPL-3',

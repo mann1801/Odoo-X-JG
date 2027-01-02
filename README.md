@@ -172,7 +172,10 @@ put them in a CSS file next to it. Tell the team before changing `index.css` or 
 Run `npm run build`, then install the module once with `./update.sh pashumitra` in `backend/` (or from
 **Apps** without Docker). Go to http://localhost:8069/pashumitra and log in with your Odoo user. Each user needs a
 clinic role: a manager sets it in Odoo, in **Settings > Users**. The role also adds the clinic's company to the user.
-Vets and groomers also need their employee linked: **Employees > (the person) > Settings > Related User**.
+
+**Vets, groomers and caretakers** get their login from the manager: **PashuMitra Clinic > Setup > Clinic Staff > Set
+Login**. Type an email and a password. The login gets the person's clinic role and is linked to them, so a vet sees
+their own patients. Use the same button to change the password. Odoo may ask for the manager's own password first.
 
 **Pet parents** have their own screens at the same address. The front desk opens **Pets and owners**, chooses a pet,
 clicks **Give pet parent a login** and shares the link. The parent chooses a password there, and later logs in with

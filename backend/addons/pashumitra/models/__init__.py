@@ -1,6 +1,7 @@
 from . import res_company
 from . import product_template
 from . import hr_employee
+from . import staff_login
 from . import pet
 from . import res_partner
 from . import res_users
