@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import Pager from '../components/Pager.jsx'
 import useAction from '../hooks/useAction.js'
 import useLoad from '../hooks/useLoad.js'
+import usePages from '../hooks/usePages.js'
 import { call } from '../odoo.js'
 import './Stock.css'
 
@@ -68,6 +70,7 @@ function Product({ product, onSaved }) {
 // The manager sets when a product counts as low or high. Outside the limits, a notification appears.
 function Stock() {
   const { data: products, error, setData } = useLoad(() => call('pashu.stock', 'levels'))
+  const { shown, pager } = usePages(products)
   const count = (status) => products.filter((product) => product.status === status).length
 
   return (
@@ -99,12 +102,13 @@ function Stock() {
                 </tr>
               </thead>
               <tbody>
-                {products.map((product) => (
+                {shown.map((product) => (
                   <Product key={product.id} product={product} onSaved={setData} />
                 ))}
               </tbody>
             </table>
           </div>
+          <Pager {...pager} />
         </section>
       )}
     </Page>

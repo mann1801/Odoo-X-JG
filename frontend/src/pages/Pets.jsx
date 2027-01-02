@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import Pager from '../components/Pager.jsx'
 import ParentLogin from '../components/ParentLogin.jsx'
 import PetFiles from '../components/PetFiles.jsx'
 import useSession from '../context/useSession.js'
 import { capital, plural, shortDay } from '../format.js'
 import useAction from '../hooks/useAction.js'
 import useLoad from '../hooks/useLoad.js'
+import usePages from '../hooks/usePages.js'
 import { call, list } from '../odoo.js'
 import './Pets.css'
 
@@ -103,6 +105,9 @@ function PetDetails({ petId, onSaved }) {
     return { card, family }
   }, petId)
 
+  const history = data ? getHistory(data.card) : []
+  const { shown, pager } = usePages(history)
+
   if (!data) {
     return (
       <section className="card pets-card pets-detail-card">
@@ -111,7 +116,6 @@ function PetDetails({ petId, onSaved }) {
     )
   }
   const { card, family } = data
-  const history = getHistory(card)
   const facts = [
     ['Temperament', capital(card.temperament)],
     ['Allergies', card.allergies || 'None known'],
@@ -194,7 +198,7 @@ function PetDetails({ petId, onSaved }) {
       <div className="pets-section">
         <h3 className="pets-section-title">Full history</h3>
         <div className="pets-history-list">
-          {history.map((entry) => (
+          {shown.map((entry) => (
             <div className="pets-history-row" key={entry.key}>
               <span className="pets-history-date">{shortDay(entry.day)}</span>
               <span className="pets-history-text">{entry.text}</span>
@@ -202,6 +206,7 @@ function PetDetails({ petId, onSaved }) {
           ))}
           {history.length === 0 && <p className="muted">Nothing yet.</p>}
         </div>
+        <Pager {...pager} label="Pages of history" />
       </div>
     </section>
   )
@@ -213,28 +218,24 @@ function Pets() {
   const askedId = Number(useParams().petId) || null
   const [search, setSearch] = useState('')
   const text = search.trim()
-  const { data: pets, error, reload } = useLoad(
-    () =>
-      list(
-        'pashu.pet',
-        ['name', 'breed', 'species', 'owner_id'],
-        text
-          ? ['|', '|', '|', ...['name', 'breed', 'owner_id.name', 'owner_id.phone'].map((field) => [field, 'ilike', text])]
-          : [],
-        { order: 'name', limit: 50 },
-      ),
-    text,
-    { keep: true },
-  )
+  const [page, setPage] = useState(1)
+  const { data, error, reload } = useLoad(() => call('pashu.pet', 'find_pets', [text, page]), `${page} ${text}`, {
+    keep: true,
+  })
+  const pets = data?.rows
+  const find = (value) => {
+    setSearch(value)
+    setPage(1)
+  }
   const activeId = askedId || pets?.[0]?.id
 
   return (
-    <Page title="Pets and owners" subtitle={pets ? `Search by pet, owner or phone. ${plural(pets.length, 'pet')} shown.` : ''}>
+    <Page title="Pets and owners" subtitle={pets ? `Search by pet, owner or phone. ${plural(data.total, 'pet')} found.` : ''}>
       <div className="pets-columns">
         <section className="card pets-card" aria-label="Pet directory">
           <label className="field pets-search-field">
             Search
-            <input type="search" maxLength={60} value={search} onChange={(event) => setSearch(event.target.value)} />
+            <input type="search" maxLength={60} value={search} onChange={(event) => find(event.target.value)} />
           </label>
           <Messages error={error} isReady={Boolean(pets)} />
           <div className="pets-list">
@@ -250,18 +251,19 @@ function Pets() {
                   <span className="pets-list-name">{pet.name}</span>
                   <span className="pets-list-breed">{pet.breed || capital(pet.species)}</span>
                 </span>
-                <span className="pets-list-owner">{pet.owner_id[1]}</span>
+                <span className="pets-list-owner">{pet.owner}</span>
               </button>
             ))}
             {pets?.length === 0 && (
               <div className="pets-empty" role="status">
                 <span>No pets or owners match &ldquo;{text}&rdquo;. New pets start as an enquiry.</span>
-                <button type="button" className="pets-clear-btn" onClick={() => setSearch('')}>
+                <button type="button" className="pets-clear-btn" onClick={() => find('')}>
                   Clear search
                 </button>
               </div>
             )}
           </div>
+          {data && <Pager {...data} onPage={setPage} />}
         </section>
         {activeId && <PetDetails key={activeId} petId={activeId} onSaved={reload} />}
       </div>

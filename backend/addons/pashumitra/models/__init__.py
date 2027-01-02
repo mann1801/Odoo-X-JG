@@ -22,3 +22,4 @@ from . import dashboard
 from . import sample_data
 from . import app
 from . import pet_parent
+from . import lists

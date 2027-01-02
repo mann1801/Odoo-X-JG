@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
 import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import Pager from '../components/Pager.jsx'
 import { shortDay, today } from '../format.js'
 import useAction from '../hooks/useAction.js'
 import useLoad from '../hooks/useLoad.js'
+import usePages from '../hooks/usePages.js'
 import { call } from '../odoo.js'
 import './Reminders.css'
 
@@ -61,6 +63,26 @@ function Reminder({ reminder, isBusy, onMark }) {
   )
 }
 
+function ReminderList({ rows, empty, isBusy, onMark }) {
+  const { shown, pager } = usePages(rows, 5)
+  if (!rows.length) return <p className="muted">{empty}</p>
+  return (
+    <>
+      <ul className="reminder-list">
+        {shown.map((reminder) => (
+          <Reminder
+            key={reminder.id}
+            reminder={reminder}
+            isBusy={isBusy}
+            onMark={(isReminded) => onMark(reminder.id, isReminded)}
+          />
+        ))}
+      </ul>
+      <Pager {...pager} />
+    </>
+  )
+}
+
 // The front desk reminds parents the day before a visit, and before a vaccine is overdue
 function Reminders() {
   const { data: reminders, error, setData } = useLoad(() => call('pashu.reminder', 'reminders'))
@@ -78,32 +100,19 @@ function Reminders() {
           {[
             ['appointment', 'Visits tomorrow', 'No visits tomorrow.'],
             ['vaccine', 'Vaccines due this week or overdue', 'No vaccines due this week.'],
-          ].map(([kind, title, empty]) => {
-            const rows = reminders.filter((reminder) => reminder.kind === kind)
-            return (
-              <section className="card" key={kind}>
-                <h2>{title}</h2>
-                {rows.length === 0 ? (
-                  <p className="muted">{empty}</p>
-                ) : (
-                  <ul className="reminder-list">
-                    {rows.map((reminder) => (
-                      <Reminder
-                        key={reminder.id}
-                        reminder={reminder}
-                        isBusy={marking.isBusy}
-                        onMark={(isReminded) =>
-                          marking.run(async () =>
-                            setData(await call('pashu.reminder', 'mark', [kind, reminder.id, isReminded])),
-                          )
-                        }
-                      />
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )
-          })}
+          ].map(([kind, title, empty]) => (
+            <section className="card" key={kind}>
+              <h2>{title}</h2>
+              <ReminderList
+                rows={reminders.filter((reminder) => reminder.kind === kind)}
+                empty={empty}
+                isBusy={marking.isBusy}
+                onMark={(id, isReminded) =>
+                  marking.run(async () => setData(await call('pashu.reminder', 'mark', [kind, id, isReminded])))
+                }
+              />
+            </section>
+          ))}
         </div>
       )}
     </Page>

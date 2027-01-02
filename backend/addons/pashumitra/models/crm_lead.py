@@ -89,23 +89,15 @@ class CrmLead(models.Model):
             'is_new_pet': is_new_pet,
         }
 
-    @api.model
-    def enquiries(self):
-        """API: the latest enquiries, each with its booking if it has one."""
-        self.check_access('read')
-        leads = self.with_context(active_test=False).search(
-            [('enquiry_source', '!=', False)], order='create_date desc, id desc', limit=200)
-        return [lead._get_enquiry() for lead in leads]
-
     def get_enquiry(self):
-        """API: one enquiry, the same way as `enquiries`."""
+        """API: one enquiry, the same way as `find_enquiries`."""
         self.ensure_one()
         self.check_access('read')
         return self._get_enquiry()
 
     @api.model
     def save_enquiry(self, values, enquiry_id=None):
-        """API: add an enquiry, or change one. Returns it the same way as `enquiries`.
+        """API: add an enquiry, or change one. Returns it the same way as `find_enquiries`.
 
         Once it became a pet record, the owner and pet are changed there. Only the rest is saved here.
         """
