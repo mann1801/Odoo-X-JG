@@ -15,3 +15,6 @@ dist/
 .DS_Store
 .vscode/
 .idea/
+
+# Built React app inside the Odoo module: run "npm run build" to create it
+backend/addons/pashumitra/static/app/

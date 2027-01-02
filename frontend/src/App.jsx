@@ -1,11 +1,31 @@
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import Appointments from './pages/Appointments.jsx'
+import Bill from './pages/Bill.jsx'
+import Boarding from './pages/Boarding.jsx'
+import Dashboard from './pages/Dashboard.jsx'
+import Enquiries from './pages/Enquiries.jsx'
+import HealthCard from './pages/HealthCard.jsx'
+import Pets from './pages/Pets.jsx'
+import Styles from './pages/Styles.jsx'
+import Visit from './pages/Visit.jsx'
+
+// HashRouter (addresses like /#/boarding) works the same in development and inside Odoo.
 function App() {
   return (
-    <main>
-      <h1>Odoo X JG</h1>
-      <p>
-        React is running. Edit <code>src/App.jsx</code> to start.
-      </p>
-    </main>
+    <HashRouter>
+      <Routes>
+        <Route path="/" element={<Enquiries />} />
+        <Route path="/appointments" element={<Appointments />} />
+        <Route path="/visit" element={<Visit />} />
+        <Route path="/boarding" element={<Boarding />} />
+        <Route path="/bills" element={<Bill />} />
+        <Route path="/pets" element={<Pets />} />
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/health-card" element={<HealthCard />} />
+        <Route path="/styles" element={<Styles />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </HashRouter>
   )
 }
 
