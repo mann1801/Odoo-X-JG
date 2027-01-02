@@ -386,3 +386,54 @@
     padding: 18px;
   }
 }
+
+.visit-day {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--input-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.visit-add {
+  max-width: 320px;
+}
+
+.visit-meds-table input {
+  width: 100%;
+  border: 1px solid var(--input-line);
+  border-radius: 8px;
+}
+
+.visit-meds-table th:nth-child(2) {
+  width: 46%;
+}
+
+.visit-med-qty {
+  width: 88px;
+}
+
+.visit-vaccine {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.visit-vaccine input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--green);
+}
+
+.visit-card .chip {
+  margin-left: 8px;
+}
+
+.visit-allergy-box.bad {
+  background: #fce9e3;
+  color: #7c240f;
+}

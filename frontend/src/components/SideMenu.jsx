@@ -1,17 +1,9 @@
-import { Link, NavLink } from 'react-router-dom'
-
-const links = [
-  { to: '/', label: 'Enquiries' },
-  { to: '/bookings', label: 'Bookings' },
-  { to: '/appointments', label: 'Appointments' },
-  { to: '/visit', label: 'Vet visit' },
-  { to: '/boarding', label: 'Boarding' },
-  { to: '/bills', label: 'Bills' },
-  { to: '/pets', label: 'Pets and owners' },
-  { to: '/dashboard', label: 'Dashboard' },
-]
+import { NavLink } from 'react-router-dom'
+import useSession from '../context/useSession.js'
+import { screens } from '../screens.js'
 
 function SideMenu() {
+  const { user, can, logOut } = useSession()
   return (
     <nav className="side-menu" aria-label="Main menu">
       <div className="brand">
@@ -19,15 +11,20 @@ function SideMenu() {
         <span>Pet care, Ahmedabad</span>
       </div>
       <div className="side-links">
-        {links.map((link) => (
-          <NavLink key={link.to} to={link.to} end>
-            {link.label}
-          </NavLink>
-        ))}
+        {screens
+          .filter((screen) => can(...screen.roles))
+          .map((screen) => (
+            <NavLink key={screen.to} to={screen.to} end={screen.to === '/'}>
+              {screen.label}
+            </NavLink>
+          ))}
       </div>
       <div className="side-footer">
-        <strong>Front Desk</strong>
-        <Link to="/login">Log out</Link>
+        <strong>{user.role_name}</strong>
+        {user.name !== user.role_name && <span>{user.name}</span>}
+        <button type="button" onClick={logOut}>
+          Log out
+        </button>
       </div>
     </nav>
   )

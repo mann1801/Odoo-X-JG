@@ -1,187 +1,185 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import { addDays, longDay, money, today } from '../format.js'
+import useLoad from '../hooks/useLoad.js'
+import { call } from '../odoo.js'
 import './Dashboard.css'
 
-const RANGE_OPTIONS = [
-  { id: 'today', label: 'Today', active: false },
-  { id: '7d', label: 'Last 7 days', active: false },
-  { id: '30d', label: 'Last 30 days', active: true },
+const RANGES = [
+  { days: 1, label: 'Today' },
+  { days: 7, label: 'Last 7 days' },
+  { days: 30, label: 'Last 30 days' },
 ]
 
-const KPI_CARDS = [
-  { label: 'Income before GST', value: '₹1,05,882', sub: 'Boarding earned the most' },
-  { label: 'Money received', value: '₹1,29,426', sub: 'Includes GST and advances' },
-  { label: 'Still owed to us', value: '₹8,346', sub: 'All unpaid bills' },
-  { label: 'Kennels filled', value: '11.3%', sub: 'Of all kennel nights' },
-  { label: 'Enquiries that paid', value: '18 of 31', sub: '58% became paying visits' },
-]
+function getKpis(numbers) {
+  const best = numbers.income_by_service[0]
+  const { total, paying, percent } = numbers.enquiries
+  return [
+    {
+      label: 'Income before GST',
+      value: money(Math.round(numbers.income)),
+      sub: best?.income ? `${best.name} earned the most` : 'No confirmed bills',
+    },
+    { label: 'Money received', value: money(Math.round(numbers.received)), sub: 'Includes GST and advances' },
+    { label: 'Still owed to us', value: money(Math.round(numbers.owed)), sub: 'All unpaid bills' },
+    { label: 'Kennels filled', value: `${numbers.kennels_filled_percent}%`, sub: 'Of all kennel nights' },
+    { label: 'Enquiries that paid', value: `${paying} of ${total}`, sub: `${percent}% became paying visits` },
+  ]
+}
 
-const SERVICE_INCOME = [
-  { service: 'Boarding', amount: '₹40,500', percent: 100, top: true },
-  { service: 'Grooming', amount: '₹22,500', percent: 55.6, top: false },
-  { service: 'Pharmacy', amount: '₹21,882', percent: 54.0, top: false },
-  { service: 'Consultation', amount: '₹13,000', percent: 32.1, top: false },
-  { service: 'Wellness Plan', amount: '₹8,000', percent: 19.8, top: false },
-]
-
-const ALERTS = [
-  {
-    tone: 'bad',
-    title: 'Low stock:',
-    text: 'Tick & Flea Spot-on, 3 pipettes left',
-  },
-  {
-    tone: 'warn',
-    title: 'Expires 8 Jan:',
-    text: '7-in-1 Vaccine batch SV-01, 4 doses left',
-  },
-  {
-    tone: 'warn',
-    title: 'Vaccines:',
-    text: '15 pets due in the next 7 days, 2 overdue',
-  },
-  {
-    tone: 'warn',
-    title: 'Kennels:',
-    text: 'all 8 dog kennels are full from 8 to 11 Jan',
-  },
-]
-
-const UNPAID_BILLS = [
-  { owner: 'Arjun Desai', reason: 'Wellness Plan', due: '₹4,440' },
-  { owner: 'Jay Parmar', reason: 'Grooming', due: '₹770' },
-  { owner: 'Priya Nair', reason: 'Grooming', due: '₹770' },
-  { owner: 'Pooja Trivedi', reason: 'Grooming', due: '₹770' },
-  { owner: 'Omar Sheikh', reason: 'Vet visit', due: '₹762.50' },
-]
-
-const TOP_PRODUCTS = [
-  { product: 'Antibiotic 250mg', sold: 100, income: '₹2,500' },
-  { product: 'Deworming Tablet', sold: 20, income: '₹1,176' },
-  { product: 'Dog Food 3kg', sold: 12, income: '₹14,400' },
-  { product: 'Ear Drops', sold: 10, income: '₹2,156' },
-]
-
-// Design: docs/design/6-dashboard.png (UI only)
+// Design: docs/design/6-dashboard.png
 function Dashboard() {
+  const [days, setDays] = useState(30)
+  const from = addDays(today(), 1 - days)
+  const { data: numbers, error, isLoading } = useLoad(
+    () => call('pashu.dashboard', 'dashboard', [from, today()]),
+    days,
+    { keep: true },
+  )
+  const alerts = useLoad(() => call('pashu.dashboard', 'alerts'))
+  const services = numbers?.income_by_service || []
+  const highest = Math.max(...services.map((item) => item.income), 1)
+
   return (
     <Page
       title="How the clinic is doing"
-      subtitle="3 December to 2 January"
+      subtitle={days === 1 ? longDay(today()) : `${longDay(from)} to ${longDay(today())}`}
       actions={
         <div className="dash-ranges" role="group" aria-label="Date range">
-          {RANGE_OPTIONS.map((option) => (
+          {RANGES.map((range) => (
             <button
-              key={option.id}
+              key={range.days}
               type="button"
-              className={`btn-secondary dash-range-btn${
-                option.active ? ' dash-range-btn--active' : ''
-              }`}
-              tabIndex={-1}
+              className={`btn-secondary dash-range-btn${range.days === days ? ' dash-range-btn--active' : ''}`}
+              aria-pressed={range.days === days}
+              onClick={() => setDays(range.days)}
             >
-              {option.label}
+              {range.label}
             </button>
           ))}
         </div>
       }
     >
-      <div className="dash-layout">
-        <section className="dash-kpis" aria-label="Key metrics">
-          {KPI_CARDS.map((kpi) => (
-            <article key={kpi.label} className="card dash-kpi-card">
-              <span className="dash-kpi-label">{kpi.label}</span>
-              <strong className="dash-kpi-value">{kpi.value}</strong>
-              <span className="dash-kpi-sub">{kpi.sub}</span>
-            </article>
-          ))}
-        </section>
+      <Messages error={error || alerts.error} isReady={Boolean(numbers)} />
+      {numbers && (
+        <div className="dash-layout" aria-busy={isLoading}>
+          <section className="dash-kpis" aria-label="Key metrics">
+            {getKpis(numbers).map((kpi) => (
+              <article key={kpi.label} className="card dash-kpi-card">
+                <span className="dash-kpi-label">{kpi.label}</span>
+                <strong className="dash-kpi-value">{kpi.value}</strong>
+                <span className="dash-kpi-sub">{kpi.sub}</span>
+              </article>
+            ))}
+          </section>
 
-        <div className="dash-row dash-row--mid">
-          <section className="card dash-card" aria-label="Income by service, before GST">
-            <h2>Income by service, before GST</h2>
-            <div className="dash-bars">
-              {SERVICE_INCOME.map((item) => (
-                <div key={item.service} className="dash-bar-row">
-                  <span className="dash-bar-label">{item.service}</span>
-                  <div className="dash-bar-track" aria-hidden="true">
-                    <div
-                      className={`dash-bar-fill${item.top ? ' dash-bar-fill--top' : ''}`}
-                      style={{ width: `${item.percent}%` }}
-                    />
+          <div className="dash-row dash-row--mid">
+            <section className="card dash-card" aria-label="Income by service, before GST">
+              <h2>Income by service, before GST</h2>
+              <div className="dash-bars">
+                {services.map((item) => (
+                  <div key={item.type} className="dash-bar-row">
+                    <span className="dash-bar-label">{item.name}</span>
+                    <div className="dash-bar-track" aria-hidden="true">
+                      <div
+                        className={`dash-bar-fill${item.income === highest ? ' dash-bar-fill--top' : ''}`}
+                        style={{ width: `${Math.max(0, (item.income / highest) * 100)}%` }}
+                      />
+                    </div>
+                    <span className="dash-bar-amount">{money(item.income)}</span>
                   </div>
-                  <span className="dash-bar-amount">{item.amount}</span>
-                </div>
-              ))}
-            </div>
-          </section>
+                ))}
+                {services.length === 0 && <p className="muted">No confirmed bills in these days.</p>}
+              </div>
+            </section>
 
-          <section className="card dash-card" aria-label="Needs attention">
-            <h2>Needs attention</h2>
-            <div className="dash-alerts">
-              {ALERTS.map((alert) => (
-                <div key={alert.title} className={`notice ${alert.tone} dash-alert`}>
-                  <strong>{alert.title}</strong> {alert.text}
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
+            <section className="card dash-card" aria-label="Needs attention">
+              <h2>Needs attention</h2>
+              <div className="dash-alerts">
+                {alerts.data?.map((alert) => (
+                  <div
+                    key={`${alert.kind} ${alert.ids}`}
+                    className={`notice ${alert.level === 'urgent' ? 'bad' : 'warn'} dash-alert`}
+                  >
+                    <strong>{alert.title}:</strong> {alert.message}
+                  </div>
+                ))}
+                {alerts.data?.length === 0 && <p className="muted">Nothing today.</p>}
+              </div>
+            </section>
+          </div>
 
-        <div className="dash-row">
-          <section className="card dash-card" aria-label="Who still owes us">
-            <h2>Who still owes us</h2>
-            <div className="dash-table-wrap">
-              <table className="dash-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Owner</th>
-                    <th scope="col">For</th>
-                    <th scope="col" className="number">
-                      Due
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {UNPAID_BILLS.map((row) => (
-                    <tr key={row.owner}>
-                      <th scope="row">{row.owner}</th>
-                      <td>{row.reason}</td>
-                      <td className="number dash-num-bold">{row.due}</td>
+          <div className="dash-row">
+            <section className="card dash-card" aria-label="Who still owes us">
+              <h2>Who still owes us</h2>
+              <div className="dash-table-wrap">
+                <table className="dash-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Owner</th>
+                      <th scope="col">For</th>
+                      <th scope="col" className="number">
+                        Due
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                  </thead>
+                  <tbody>
+                    {numbers.who_owes.map((row) => (
+                      <tr key={row.bill_id}>
+                        <th scope="row">
+                          <Link to={`/bills/${row.bill_id}`}>{row.owner}</Link>
+                        </th>
+                        <td>{row.for}</td>
+                        <td className="number dash-num-bold">{money(row.due)}</td>
+                      </tr>
+                    ))}
+                    {numbers.who_owes.length === 0 && (
+                      <tr>
+                        <td colSpan="3">Everyone has paid.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
 
-          <section className="card dash-card" aria-label="Best-selling products">
-            <h2>Best-selling products</h2>
-            <div className="dash-table-wrap">
-              <table className="dash-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Product</th>
-                    <th scope="col" className="number">
-                      Sold
-                    </th>
-                    <th scope="col" className="number">
-                      Income
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {TOP_PRODUCTS.map((item) => (
-                    <tr key={item.product}>
-                      <th scope="row">{item.product}</th>
-                      <td className="number">{item.sold}</td>
-                      <td className="number">{item.income}</td>
+            <section className="card dash-card" aria-label="Best-selling products">
+              <h2>Best-selling products</h2>
+              <div className="dash-table-wrap">
+                <table className="dash-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Product</th>
+                      <th scope="col" className="number">
+                        Sold
+                      </th>
+                      <th scope="col" className="number">
+                        Income
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                  </thead>
+                  <tbody>
+                    {numbers.best_sellers.map((item) => (
+                      <tr key={item.id}>
+                        <th scope="row">{item.name}</th>
+                        <td className="number">{item.sold}</td>
+                        <td className="number">{money(item.income)}</td>
+                      </tr>
+                    ))}
+                    {numbers.best_sellers.length === 0 && (
+                      <tr>
+                        <td colSpan="3">Nothing sold in these days.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
         </div>
-      </div>
+      )}
     </Page>
   )
 }

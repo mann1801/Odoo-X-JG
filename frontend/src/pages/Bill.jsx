@@ -1,476 +1,354 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { BILL_STATES } from '../bill.js'
+import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import { money, shortDay } from '../format.js'
+import useAction from '../hooks/useAction.js'
+import useLoad from '../hooks/useLoad.js'
+import { call } from '../odoo.js'
 import './Bill.css'
 
-const MEDICAL_ITEMS = [
-  {
-    id: 'consult',
-    name: 'Vet consultation',
-    qty: 1,
-    price: 500,
-    gstRate: 0,
-    stockId: null,
-  },
-  {
-    id: 'deworming',
-    name: 'Deworming Tablet',
-    qty: 2,
-    price: 60,
-    gstRate: 5,
-    stockId: 'deworming',
-  },
-  {
-    id: 'vaccine-7in1',
-    name: '7-in-1 vaccine, dose 1',
-    qty: 1,
-    price: 800,
-    gstRate: 5,
-    stockId: 'vaccine-7in1',
-  },
-]
+const METHODS = { upi: 'UPI', cash: 'Cash', card: 'Card' }
 
-const GROOMING_ITEM = {
-  id: 'grooming',
-  name: 'Full Grooming Session',
-  qty: 1,
-  price: 1500,
-  gstRate: 18,
+function Section({ section, canRemove, isBusy, onRemove }) {
+  return (
+    <div className="bill-section">
+      <h2 className="bill-card-title">{section.title}</h2>
+      <table className="bill-table">
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col">Qty</th>
+            <th scope="col">Price</th>
+            <th scope="col">GST</th>
+            <th scope="col">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {section.items.map((item) => (
+            <tr key={item.id}>
+              <th scope="row" className="bill-item-name">
+                {item.name}
+                <span className="bill-stock-batch">
+                  {item.pet && ` ${item.pet}`}
+                  {item.discount_percent > 0 && `, ${item.discount_percent}% off`}
+                </span>
+                {canRemove && (
+                  <button
+                    type="button"
+                    className="bill-remove"
+                    disabled={isBusy}
+                    aria-label={`Remove ${item.name}`}
+                    onClick={() => onRemove(item.id)}
+                  >
+                    Remove
+                  </button>
+                )}
+              </th>
+              <td className="bill-num">{item.quantity}</td>
+              <td className="bill-num">{money(item.price)}</td>
+              <td className="bill-num">{item.gst_percent}%</td>
+              <td className="bill-num bill-amount">{money(item.amount)}</td>
+            </tr>
+          ))}
+          {section.items.length === 0 && (
+            <tr className="bill-empty-row">
+              <td colSpan={5}>Nothing here.</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  )
 }
 
-const INITIAL_STOCK = [
-  {
-    id: 'vaccine-7in1',
-    name: '7-in-1 Vaccine',
-    batch: 'Batch SV-01, expires 8 Jan',
-    available: 4,
-  },
-  {
-    id: 'deworming',
-    name: 'Deworming Tablet',
-    batch: 'Batch DW-01',
-    available: 130,
-  },
-]
+function AddItem({ bill, isBusy, onAdd }) {
+  const { data: options = [], error } = useLoad(() => call('pashu.app', 'options'))
+  const [productId, setProductId] = useState('')
+  const [quantity, setQuantity] = useState(1)
+  const [petId, setPetId] = useState(bill.owner_pets[0]?.id || '')
+  const product = options.find((option) => option.id === Number(productId))
 
-const PAYMENT_METHODS = ['UPI', 'Cash', 'Card']
-const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/
+  function add(event) {
+    event.preventDefault()
+    onAdd([product.id, Number(quantity), Number(petId) || false], () => {
+      setProductId('')
+      setQuantity(1)
+    })
+  }
 
-function formatINR(value) {
-  return `₹${Math.round(value).toLocaleString('en-IN')}`
+  return (
+    <form className="bill-add" onSubmit={add}>
+      <label className="field bill-field">
+        Add an item
+        <select value={productId} onChange={(event) => setProductId(event.target.value)}>
+          <option value="">Choose</option>
+          {options.map((option) => (
+            <option key={option.id} value={option.id} disabled={option.left !== false && option.left < 1}>
+              {option.name}, {money(option.price)}
+              {option.left !== false && `, ${option.left} left`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field bill-field">
+        Qty
+        <input
+          type="number"
+          required
+          min="1"
+          step="1"
+          value={quantity}
+          onChange={(event) => setQuantity(event.target.value)}
+        />
+      </label>
+      {bill.owner_pets.length > 1 && (
+        <label className="field bill-field">
+          Pet
+          <select value={petId} onChange={(event) => setPetId(event.target.value)}>
+            {bill.owner_pets.map((pet) => (
+              <option key={pet.id} value={pet.id}>
+                {pet.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <button type="submit" className="btn-secondary bill-grooming-btn" disabled={isBusy || !product}>
+        Add
+      </button>
+      {error}
+    </form>
+  )
 }
 
-function validateBillItems(medicalItems, groomingItems, stock) {
-  const allItems = [...medicalItems, ...groomingItems]
-  if (allItems.length === 0) {
-    return 'Add at least one item before confirming the bill.'
+// Writes down money the front desk already received. Nobody is charged.
+function PaymentForm({ label, amount, isFixed = false, isBusy, onPay }) {
+  const [method, setMethod] = useState('upi')
+  const [value, setValue] = useState(String(amount))
+  const [reference, setReference] = useState('')
+
+  function pay(event) {
+    event.preventDefault()
+    const details = { method, reference: reference.trim() || false }
+    onPay(isFixed ? details : { ...details, amount: Number(value) })
   }
 
-  for (const item of allItems) {
-    if (item.qty < 1 || !Number.isFinite(item.qty)) {
-      return `Invalid quantity for ${item.name}.`
-    }
-    if (item.price < 0 || !Number.isFinite(item.price)) {
-      return `Invalid price for ${item.name}.`
-    }
-    if (item.gstRate < 0 || item.gstRate > 28) {
-      return `Invalid GST rate for ${item.name}.`
-    }
-    if (item.stockId) {
-      const batch = stock.find((s) => s.id === item.stockId)
-      if (!batch || batch.available < item.qty) {
-        return `Insufficient stock for ${item.name} (need ${item.qty}, have ${batch ? batch.available : 0}).`
-      }
-    }
-  }
-
-  return ''
-}
-
-function validatePayment(payment, total) {
-  const errors = {}
-
-  if (!PAYMENT_METHODS.includes(payment.method)) {
-    errors.method = 'Select a valid payment method.'
-  }
-
-  const amtText = payment.amount.trim()
-  if (!amtText) {
-    errors.amount = 'Enter amount received.'
-  } else if (!AMOUNT_PATTERN.test(amtText)) {
-    errors.amount = 'Use a valid amount (max 2 decimals).'
-  } else if (Number(amtText) < total) {
-    errors.amount = `Must be at least ${formatINR(total)}.`
-  }
-
-  if (payment.method === 'UPI' || payment.method === 'Card') {
-    const ref = payment.reference.trim()
-    if (!ref) {
-      errors.reference = payment.method === 'UPI' ? 'Enter UPI transaction ref.' : 'Enter last 4 digits or ref.'
-    } else if (ref.length < 4) {
-      errors.reference = 'Enter at least 4 characters.'
-    } else if (ref.length > 40) {
-      errors.reference = 'Keep reference under 40 characters.'
-    }
-  }
-
-  return errors
+  return (
+    <form className="bill-pay-form" onSubmit={pay}>
+      <div className="bill-pay-row">
+        <label className="field bill-field">
+          Method
+          <select value={method} onChange={(event) => setMethod(event.target.value)}>
+            {Object.entries(METHODS).map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field bill-field">
+          Amount (₹)
+          <input
+            type="number"
+            required
+            min="0.01"
+            max={amount}
+            step="0.01"
+            disabled={isFixed}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+          />
+        </label>
+      </div>
+      {method !== 'cash' && (
+        <label className="field bill-field">
+          {method === 'upi' ? 'UPI reference' : 'Card slip number'}
+          <input type="text" maxLength={40} value={reference} onChange={(event) => setReference(event.target.value)} />
+        </label>
+      )}
+      <button type="submit" className="btn bill-action-btn" disabled={isBusy}>
+        {label}
+      </button>
+    </form>
+  )
 }
 
 // Design: docs/design/5-bill.png
 function Bill() {
-  const [status, setStatus] = useState('draft') // 'draft' | 'confirmed' | 'paid'
-  const [hasGrooming, setHasGrooming] = useState(true)
-  const [stock, setStock] = useState(INITIAL_STOCK)
-  const [billError, setBillError] = useState('')
-  const [payment, setPayment] = useState({
-    method: 'UPI',
-    amount: '',
-    reference: '',
-  })
-  const [touched, setTouched] = useState({})
-  const [paySubmitted, setPaySubmitted] = useState(false)
+  const id = Number(useParams().billId)
+  const { data: bill, error, setData } = useLoad(() => call('sale.order', 'get_bill', [[id]]), id)
+  const action = useAction()
 
-  const methodRef = useRef(null)
-  const amountRef = useRef(null)
-  const referenceRef = useRef(null)
-
-  const groomingItems = hasGrooming ? [GROOMING_ITEM] : []
-
-  const medicalSubtotal = MEDICAL_ITEMS.reduce((sum, item) => sum + item.qty * item.price, 0)
-  const groomingSubtotal = groomingItems.reduce((sum, item) => sum + item.qty * item.price, 0)
-  const medicalGst = MEDICAL_ITEMS.reduce(
-    (sum, item) => sum + (item.qty * item.price * item.gstRate) / 100,
-    0,
-  )
-  const groomingGst = groomingItems.reduce(
-    (sum, item) => sum + (item.qty * item.price * item.gstRate) / 100,
-    0,
-  )
-
-  const totalGst = medicalGst + groomingGst
-  const cgst = totalGst / 2
-  const sgst = totalGst / 2
-  const total = medicalSubtotal + groomingSubtotal + totalGst
-
-  const payErrors = validatePayment(payment, total)
-  const showPayError = (field) => Boolean((touched[field] || paySubmitted) && payErrors[field])
-
-  const handleToggleGrooming = () => {
-    if (status !== 'draft') return
-    setBillError('')
-    setHasGrooming((prev) => !prev)
-  }
-
-  const handleConfirmBill = () => {
-    if (status !== 'draft') return
-    const validationMessage = validateBillItems(MEDICAL_ITEMS, groomingItems, stock)
-    if (validationMessage) {
-      setBillError(validationMessage)
-      return
-    }
-
-    setBillError('')
-    setStock((prev) =>
-      prev.map((batch) => {
-        const usedQty = MEDICAL_ITEMS.filter((item) => item.stockId === batch.id).reduce(
-          (sum, item) => sum + item.qty,
-          0,
-        )
-        return usedQty > 0 ? { ...batch, available: Math.max(0, batch.available - usedQty) } : batch
-      }),
+  if (!bill) {
+    return (
+      <Page title="Bill">
+        <Messages error={error} isReady={false} />
+      </Page>
     )
-    setPayment((prev) => ({ ...prev, amount: String(Math.round(total)) }))
-    setTouched({})
-    setPaySubmitted(false)
-    setStatus('confirmed')
   }
 
-  const handleRecordPayment = (e) => {
-    e.preventDefault()
-    setPaySubmitted(true)
+  // Every bill API answers with the whole bill
+  const change = (method, args = [], kwargs = {}, after) =>
+    action.run(async () => {
+      setData(await call('sale.order', method, [[id], ...args], kwargs))
+      after?.()
+    })
 
-    if (Object.keys(payErrors).length > 0) {
-      const refMap = {
-        method: methodRef,
-        amount: amountRef,
-        reference: referenceRef,
-      }
-      const firstInvalid = ['method', 'amount', 'reference'].find((key) => payErrors[key])
-      if (firstInvalid && refMap[firstInvalid].current) {
-        refMap[firstInvalid].current.focus()
-      }
-      return
-    }
-
-    setStatus('paid')
-  }
-
-  const handleReset = () => {
-    setStatus('draft')
-    setStock(INITIAL_STOCK)
-    setBillError('')
-    setPaySubmitted(false)
-    setTouched({})
-    setPayment({ method: 'UPI', amount: '', reference: '' })
-  }
-
-  const statusLabel = status === 'draft' ? 'Draft' : status === 'confirmed' ? 'Confirmed' : 'Paid'
+  const isOpen = bill.state === 'draft' || bill.state === 'advance_paid'
+  const { isBusy } = action
+  const half = Math.round(bill.total * 50) / 100
 
   return (
     <Page
-      title="Bill for Chiku"
-      subtitle="Yash Solanki, 90000 00099. Filled in from the vet visit."
+      title={`Bill for ${bill.pets.join(' and ') || bill.owner.name}`}
+      subtitle={`${bill.number}, ${shortDay(bill.day)}. ${bill.owner.name}, ${bill.owner.phone || 'no phone'}`}
       actions={
-        <span className={`bill-status-badge ${status}`} role="status">
-          {statusLabel}
-        </span>
+        <>
+          <Link className="btn-secondary" to="/bills">
+            All bills
+          </Link>
+          <span className={`bill-status-badge ${BILL_STATES[bill.state].badge}`} role="status">
+            {BILL_STATES[bill.state].label}
+          </span>
+        </>
       }
     >
       <div className="bill-columns">
-        <section className="card bill-card" aria-label="Invoice breakdown">
-          <div className="bill-section">
-            <h2 className="bill-card-title">Medical and pharmacy</h2>
-            <table className="bill-table">
-              <thead>
-                <tr>
-                  <th scope="col">Item</th>
-                  <th scope="col">Qty</th>
-                  <th scope="col">Price</th>
-                  <th scope="col">GST</th>
-                  <th scope="col">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {MEDICAL_ITEMS.map((item) => {
-                  const amount = item.qty * item.price
-                  return (
-                    <tr key={item.id}>
-                      <th scope="row" className="bill-item-name">
-                        {item.name}
-                      </th>
-                      <td className="bill-num">{item.qty}</td>
-                      <td className="bill-num">{formatINR(item.price)}</td>
-                      <td className="bill-num">{item.gstRate}%</td>
-                      <td className="bill-num bill-amount">{formatINR(amount)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="bill-section bill-section--grooming">
-            <div className="bill-section-head">
-              <h2 className="bill-card-title">Grooming and boarding</h2>
-              <button
-                type="button"
-                className="btn-secondary bill-grooming-btn"
-                disabled={status !== 'draft'}
-                onClick={handleToggleGrooming}
-              >
-                {hasGrooming ? 'Remove grooming' : 'Add grooming'}
-              </button>
-            </div>
-            <table className="bill-table">
-              <thead>
-                <tr>
-                  <th scope="col">Item</th>
-                  <th scope="col">Qty</th>
-                  <th scope="col">Price</th>
-                  <th scope="col">GST</th>
-                  <th scope="col">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {groomingItems.length > 0 ? (
-                  groomingItems.map((item) => {
-                    const amount = item.qty * item.price
-                    return (
-                      <tr key={item.id}>
-                        <th scope="row" className="bill-item-name">
-                          {item.name}
-                        </th>
-                        <td className="bill-num">{item.qty}</td>
-                        <td className="bill-num">{formatINR(item.price)}</td>
-                        <td className="bill-num">{item.gstRate}%</td>
-                        <td className="bill-num bill-amount">{formatINR(amount)}</td>
-                      </tr>
-                    )
-                  })
-                ) : (
-                  <tr className="bill-empty-row">
-                    <td colSpan={5}>No grooming or boarding items added.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+        <section className="card bill-card" aria-label="Bill items">
+          {bill.sections.map((section) => (
+            <Section
+              key={section.key}
+              section={section}
+              canRemove={bill.state === 'draft'}
+              isBusy={isBusy}
+              onRemove={(itemId) => change('remove_item', [itemId])}
+            />
+          ))}
+          {isOpen && (
+            <AddItem bill={bill} isBusy={isBusy} onAdd={(args, after) => change('add_item', args, {}, after)} />
+          )}
 
           <div className="bill-summary" aria-label="Bill totals">
-            <div className="bill-summary-row">
-              <span>Medical and pharmacy</span>
-              <span>{formatINR(medicalSubtotal)}</span>
-            </div>
-            <div className="bill-summary-row">
-              <span>Grooming and boarding</span>
-              <span>{formatINR(groomingSubtotal)}</span>
-            </div>
-            <div className="bill-summary-row">
-              <span>CGST</span>
-              <span>{formatINR(cgst)}</span>
-            </div>
-            <div className="bill-summary-row">
-              <span>SGST</span>
-              <span>{formatINR(sgst)}</span>
-            </div>
+            {bill.sections.map((section) => (
+              <div className="bill-summary-row" key={section.key}>
+                <span>{section.title}</span>
+                <span>{money(section.subtotal)}</span>
+              </div>
+            ))}
+            {[
+              ['CGST', bill.cgst],
+              ['SGST', bill.sgst],
+              ['IGST', bill.igst],
+            ]
+              .filter(([name, amount]) => amount || name !== 'IGST')
+              .map(([name, amount]) => (
+                <div className="bill-summary-row" key={name}>
+                  <span>{name}</span>
+                  <span>{money(amount)}</span>
+                </div>
+              ))}
             <div className="bill-summary-row bill-summary-total">
               <span>Total</span>
-              <span>{formatINR(total)}</span>
+              <span>{money(bill.total)}</span>
             </div>
+            {bill.paid > 0 && (
+              <>
+                <div className="bill-summary-row">
+                  <span>Paid</span>
+                  <span>{money(bill.paid)}</span>
+                </div>
+                <div className="bill-summary-row">
+                  <span>Still due</span>
+                  <span>{money(bill.due)}</span>
+                </div>
+              </>
+            )}
           </div>
         </section>
 
         <div className="bill-side-stack">
           <section className="card bill-side-card" aria-label="Payment">
             <h2 className="bill-card-title">Payment</h2>
+            {action.error && (
+              <div className="notice bad bill-inline-notice" role="alert">
+                {action.error}
+              </div>
+            )}
 
-            {status === 'draft' && (
+            {isOpen && (
               <>
                 <p className="bill-payment-desc">
                   Confirm the bill first. Items are then locked and stock goes down.
                 </p>
-                {billError && (
-                  <div className="notice bad bill-inline-notice" role="alert">
-                    {billError}
-                  </div>
-                )}
                 <button
                   type="button"
                   className="btn bill-action-btn"
-                  onClick={handleConfirmBill}
+                  disabled={isBusy}
+                  onClick={() => change('confirm_bill')}
                 >
                   Confirm bill
                 </button>
               </>
             )}
-
-            {status === 'confirmed' && (
-              <form className="bill-pay-form" onSubmit={handleRecordPayment} noValidate>
-                <p className="bill-payment-desc">
-                  Bill confirmed and stock updated. Record payment below.
-                </p>
-
-                <div className="bill-pay-row">
-                  <label
-                    className={`field bill-field${showPayError('method') ? ' has-error' : ''}`}
-                  >
-                    Method
-                    <select
-                      ref={methodRef}
-                      value={payment.method}
-                      aria-invalid={showPayError('method')}
-                      onBlur={() => setTouched((prev) => ({ ...prev, method: true }))}
-                      onChange={(e) =>
-                        setPayment((prev) => ({ ...prev, method: e.target.value, reference: '' }))
-                      }
-                    >
-                      {PAYMENT_METHODS.map((method) => (
-                        <option key={method} value={method}>
-                          {method}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label
-                    className={`field bill-field${showPayError('amount') ? ' has-error' : ''}`}
-                  >
-                    Amount (₹)
-                    <input
-                      ref={amountRef}
-                      type="text"
-                      inputMode="decimal"
-                      aria-invalid={showPayError('amount')}
-                      aria-describedby={showPayError('amount') ? 'bill-amount-error' : undefined}
-                      value={payment.amount}
-                      onBlur={() => setTouched((prev) => ({ ...prev, amount: true }))}
-                      onChange={(e) => setPayment((prev) => ({ ...prev, amount: e.target.value }))}
-                    />
-                    {showPayError('amount') && (
-                      <span id="bill-amount-error" className="bill-field-error" role="alert">
-                        {payErrors.amount}
-                      </span>
-                    )}
-                  </label>
-                </div>
-
-                {(payment.method === 'UPI' || payment.method === 'Card') && (
-                  <label
-                    className={`field bill-field${showPayError('reference') ? ' has-error' : ''}`}
-                  >
-                    {payment.method === 'UPI' ? 'UPI reference' : 'Card ref / last 4 digits'}
-                    <input
-                      ref={referenceRef}
-                      type="text"
-                      maxLength={40}
-                      placeholder={payment.method === 'UPI' ? 'e.g. UTR123456' : 'e.g. 4242'}
-                      aria-invalid={showPayError('reference')}
-                      aria-describedby={showPayError('reference') ? 'bill-ref-error' : undefined}
-                      value={payment.reference}
-                      onBlur={() => setTouched((prev) => ({ ...prev, reference: true }))}
-                      onChange={(e) =>
-                        setPayment((prev) => ({ ...prev, reference: e.target.value }))
-                      }
-                    />
-                    {showPayError('reference') && (
-                      <span id="bill-ref-error" className="bill-field-error" role="alert">
-                        {payErrors.reference}
-                      </span>
-                    )}
-                  </label>
-                )}
-
-                <button type="submit" className="btn bill-action-btn">
-                  Mark as paid
-                </button>
-              </form>
-            )}
-
-            {status === 'paid' && (
+            {bill.state === 'draft' && bill.has_stay && bill.total > 0 && (
               <>
-                <div className="notice ok bill-inline-notice" role="status">
-                  <strong>Paid {formatINR(Number(payment.amount))}.</strong> Recorded via{' '}
-                  {payment.method}
-                  {payment.reference.trim() ? ` (${payment.reference.trim()})` : ''}.
-                </div>
-                <button
-                  type="button"
-                  className="btn-secondary bill-action-btn"
-                  onClick={handleReset}
-                >
-                  Reopen as draft
-                </button>
+                <p className="bill-payment-desc">Or take 50% now, and the rest at check-out.</p>
+                <PaymentForm
+                  key={half}
+                  label="Take the advance"
+                  amount={half}
+                  isFixed
+                  isBusy={isBusy}
+                  onPay={(details) => change('pay_advance', [], details)}
+                />
               </>
             )}
+            {bill.state === 'to_pay' && (
+              <PaymentForm
+                key={bill.due}
+                label="Record payment"
+                amount={bill.due}
+                isBusy={isBusy}
+                onPay={(details) => change('pay', [], details)}
+              />
+            )}
+            {bill.payments.map((payment, index) => (
+              <div className="notice ok bill-inline-notice" role="status" key={`${payment.reference} ${index}`}>
+                <strong>Received {money(payment.amount)}</strong> by {METHODS[payment.method] || payment.method},{' '}
+                {shortDay(payment.day)}
+                {payment.reference && ` (${payment.reference})`}
+              </div>
+            ))}
+            {bill.pdf_url && (
+              <a className="btn-secondary bill-action-btn" href={bill.pdf_url} target="_blank" rel="noreferrer">
+                GST invoice (PDF)
+              </a>
+            )}
           </section>
 
-          <section className="card bill-side-card" aria-label="Stock">
-            <h2 className="bill-card-title">Stock</h2>
-            <div className="bill-stock-list">
-              {stock.map((item) => (
-                <div className="bill-stock-item" key={item.id}>
-                  <div className="bill-stock-info">
-                    <span className="bill-stock-name">{item.name}</span>
-                    <span className="bill-stock-batch">{item.batch}</span>
+          {bill.stock.length > 0 && (
+            <section className="card bill-side-card" aria-label="Stock">
+              <h2 className="bill-card-title">Stock</h2>
+              <div className="bill-stock-list">
+                {bill.stock.map((item) => (
+                  <div className="bill-stock-item" key={item.product_id}>
+                    <div className="bill-stock-info">
+                      <span className="bill-stock-name">{item.product}</span>
+                      <span className="bill-stock-batch">
+                        {item.batch
+                          ? `Batch ${item.batch}${item.expires_on ? `, expires ${shortDay(item.expires_on)}` : ''}`
+                          : 'No batch left'}
+                      </span>
+                    </div>
+                    <span className={`bill-stock-count${item.left <= 2 ? ' low' : ''}`}>{item.left}</span>
                   </div>
-                  <span className={`bill-stock-count${item.available <= 2 ? ' low' : ''}`}>
-                    {item.available}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <p className="bill-stock-note">The batch that expires first is used first.</p>
-          </section>
+                ))}
+              </div>
+              <p className="bill-stock-note">The batch that expires first is used first.</p>
+            </section>
+          )}
         </div>
       </div>
     </Page>

@@ -15,3 +15,4 @@ from . import care_task
 from . import sale_order
 from . import dashboard
 from . import sample_data
+from . import app

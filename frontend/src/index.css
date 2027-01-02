@@ -116,12 +116,6 @@ a {
   font-weight: 700;
 }
 
-.back-to-odoo {
-  padding: 14px 10px 0;
-  border-top: 1px solid #2c6156;
-  color: #b5d0c7;
-}
-
 .side-footer {
   display: flex;
   flex-direction: column;
@@ -137,14 +131,19 @@ a {
   font-weight: 700;
 }
 
-.side-footer a {
+.side-footer button {
   width: fit-content;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
   color: #b5d0c7;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.side-footer a:hover {
+.side-footer button:hover {
   color: #fff;
 }
 

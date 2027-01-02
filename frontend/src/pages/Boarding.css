@@ -169,7 +169,7 @@
   gap: 20px;
   min-height: 0;
   max-height: 100%;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 .board-book-card {
@@ -227,14 +227,11 @@
 
 /* Care today card */
 .board-care-card {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 20px;
-  max-height: 320px;
-  overflow: hidden;
 }
 
 .board-care-head {
@@ -251,7 +248,6 @@
   justify-content: space-between;
   gap: 8px;
   margin-top: 4px;
-  overflow-y: auto;
 }
 
 .board-care-item {
@@ -334,11 +330,13 @@
   }
 
   .board-schedule-card {
+    flex: none;
     height: auto;
     max-height: none;
   }
 
   .board-grid-wrap {
+    flex: none;
     overflow-x: auto;
   }
 
@@ -360,4 +358,26 @@
   .board-care-card {
     max-height: none;
   }
+}
+
+button.board-cell {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.board-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.board-day {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--input-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
 }

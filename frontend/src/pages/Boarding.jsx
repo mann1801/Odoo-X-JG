@@ -1,357 +1,310 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import BillButton from '../components/BillButton.jsx'
+import KennelPicker from '../components/KennelPicker.jsx'
+import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import PetSelect from '../components/PetSelect.jsx'
+import useSession from '../context/useSession.js'
+import { addDays, capital, plural, shortDay, today, weekDay } from '../format.js'
+import useAction from '../hooks/useAction.js'
+import useLoad from '../hooks/useLoad.js'
+import { call, list } from '../odoo.js'
 import './Boarding.css'
 
-const DAYS = [
-  { key: 'sat2', short: 'Sat 2', label: 'Sat 2 Jan' },
-  { key: 'sun3', short: 'Sun 3', label: 'Sun 3 Jan' },
-  { key: 'mon4', short: 'Mon 4', label: 'Mon 4 Jan' },
-  { key: 'tue5', short: 'Tue 5', label: 'Tue 5 Jan' },
-  { key: 'wed6', short: 'Wed 6', label: 'Wed 6 Jan' },
-  { key: 'thu7', short: 'Thu 7', label: 'Thu 7 Jan' },
-  { key: 'fri8', short: 'Fri 8', label: 'Fri 8 Jan' },
-  { key: 'sat9', short: 'Sat 9', label: 'Sat 9 Jan' },
-]
+const DAYS_SHOWN = 8
 
-const PET_OPTIONS = [
-  { id: 'jimmy', label: 'Jimmy (dog), Kiran Bhatt', petName: 'Jimmy', species: 'dog' },
-  { id: 'chiku', label: 'Chiku (dog), Yash Solanki', petName: 'Chiku', species: 'dog' },
-  { id: 'bruno', label: 'Bruno (dog), Amit Desai', petName: 'Bruno', species: 'dog' },
-  { id: 'luna', label: 'Luna (cat), Priya Shah', petName: 'Luna', species: 'cat' },
-]
-
-const KENNELS = [
-  { id: 'D1', species: 'dog' },
-  { id: 'D2', species: 'dog' },
-  { id: 'D3', species: 'dog' },
-  { id: 'D4', species: 'dog' },
-  { id: 'D5', species: 'dog' },
-  { id: 'D6', species: 'dog' },
-  { id: 'D7', species: 'dog' },
-  { id: 'D8', species: 'dog' },
-  { id: 'C1', species: 'cat' },
-  { id: 'C2', species: 'cat' },
-  { id: 'C3', species: 'cat' },
-  { id: 'C4', species: 'cat' },
-]
-
-const INITIAL_STAYS = [
-  { kennel: 'D1', start: 0, nights: 3, pet: 'Snoopy', type: 'dog' },
-  { kennel: 'D1', start: 6, nights: 2, pet: 'Goldie', type: 'dog' },
-  { kennel: 'D2', start: 6, nights: 2, pet: 'Sunny', type: 'dog' },
-  { kennel: 'D3', start: 6, nights: 2, pet: 'Rocky', type: 'dog' },
-  { kennel: 'D4', start: 6, nights: 2, pet: 'Tiger', type: 'dog' },
-  { kennel: 'D5', start: 6, nights: 2, pet: 'Coco', type: 'dog' },
-  { kennel: 'D6', start: 6, nights: 2, pet: 'Max', type: 'dog' },
-  { kennel: 'D7', start: 6, nights: 2, pet: 'Simba', type: 'dog' },
-  { kennel: 'D8', start: 6, nights: 2, pet: 'Oreo', type: 'dog' },
-  { kennel: 'C1', start: 6, nights: 2, pet: 'Misty', type: 'cat' },
-]
-
-const INITIAL_CARE_TASKS = [
-  { id: 'walk', text: 'Evening walk', time: '5:00 PM', done: false },
-  { id: 'photo', text: 'Send photo update', time: '6:00 PM', done: false },
-  { id: 'meal', text: 'Evening meal', time: '7:00 PM', done: false },
-  { id: 'meds', text: 'Antibiotic, 1 tablet (tomorrow)', time: '8:00 AM', done: false },
-]
-
-function buildOccupancy(stays) {
-  const map = {}
-  for (const kennel of KENNELS) {
-    map[kennel.id] = Array(DAYS.length).fill(null)
-  }
-  for (const stay of stays) {
-    const row = map[stay.kennel]
-    if (!row) continue
-    for (let i = 0; i < stay.nights; i += 1) {
-      const dayIndex = stay.start + i
-      if (dayIndex >= 0 && dayIndex < DAYS.length) {
-        row[dayIndex] = { pet: stay.pet, type: stay.type }
-      }
-    }
-  }
-  return map
+function Board({ kennels, days, openId, onOpen }) {
+  const columns = { gridTemplateColumns: `60px repeat(${days.length}, minmax(0, 1fr))` }
+  return (
+    <div className="board-grid-wrap">
+      <div className="board-grid-head" style={columns}>
+        <span>Kennel</span>
+        {days.map((day) => (
+          <span key={day}>{weekDay(day).split(' ').slice(0, 2).join(' ').replace(',', '')}</span>
+        ))}
+      </div>
+      <div className="board-rows" style={{ gridTemplateRows: `repeat(${kennels.length}, minmax(0, 1fr))` }}>
+        {kennels.map((kennel) => (
+          <div key={kennel.id} className="board-row" style={columns}>
+            <span className="board-kennel-label">{kennel.name}</span>
+            {days.map((day) => {
+              // The kennel is free again on the check-out day
+              const stay = kennel.stays.find((item) => item.check_in <= day && day < item.check_out)
+              if (!stay) return <div key={day} className="board-cell" />
+              const tone = stay.id === openId ? 'new' : kennel.species
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  className={`board-cell board-cell--${tone}`}
+                  title={`${stay.pet}, ${shortDay(stay.check_in)} to ${shortDay(stay.check_out)}`}
+                  onClick={() => onOpen(stay.id)}
+                >
+                  {stay.pet}
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
-function findFreeKennel(occupancy, species, startIndex, nights) {
-  const candidates = KENNELS.filter((k) => k.species === species)
-  for (const kennel of candidates) {
-    const row = occupancy[kennel.id]
-    let free = true
-    for (let i = 0; i < nights; i += 1) {
-      if (row[startIndex + i] !== null) {
-        free = false
-        break
-      }
-    }
-    if (free) return kennel.id
-  }
-  return null
-}
+function BookStay({ petId, onPet, onBooked }) {
+  const { data: pet } = useLoad(
+    () => (petId ? list('pashu.pet', ['name', 'species', 'allergies'], [['id', '=', petId]]).then((rows) => rows[0]) : null),
+    petId,
+  )
+  const [stay, setStay] = useState({ check_in: today(), nights: 1, kennel_id: null })
+  const [diet, setDiet] = useState('')
+  const [medication, setMedication] = useState('')
+  const booking = useAction()
 
-function validateStay(form, occupancy) {
-  const fieldErrors = {}
-  const selectedPet = PET_OPTIONS.find((p) => p.id === form.petId)
-  const startIndex = Number(form.checkIn)
-  const nights = Number(form.nights)
-
-  if (!form.petId || !selectedPet) {
-    fieldErrors.petId = 'Please select a pet.'
-  }
-  if (form.checkIn === '' || Number.isNaN(startIndex) || startIndex < 0 || startIndex >= DAYS.length) {
-    fieldErrors.checkIn = 'Please choose a valid check-in date.'
-  }
-  if (form.nights === '' || Number.isNaN(nights) || nights < 1) {
-    fieldErrors.nights = 'Choose at least 1 night.'
-  } else if (!fieldErrors.checkIn && startIndex + nights > DAYS.length) {
-    fieldErrors.nights = `Max ${DAYS.length - startIndex} night${DAYS.length - startIndex === 1 ? '' : 's'} from ${DAYS[startIndex].short}.`
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
-    return { valid: false, fieldErrors, availableKennel: null, fullSpecies: null }
-  }
-
-  const availableKennel = findFreeKennel(occupancy, selectedPet.species, startIndex, nights)
-  if (!availableKennel) {
-    return {
-      valid: false,
-      fieldErrors,
-      availableKennel: null,
-      fullSpecies: selectedPet.species,
-    }
-  }
-
-  return {
-    valid: true,
-    fieldErrors,
-    availableKennel,
-    fullSpecies: null,
-  }
-}
-
-// Design: docs/design/4-boarding.png (frontend-only state and validation)
-function Boarding() {
-  const [stays, setStays] = useState(INITIAL_STAYS)
-  const [form, setForm] = useState({
-    petId: 'jimmy',
-    checkIn: '6',
-    nights: '2',
-  })
-  const [successMessage, setSuccessMessage] = useState('')
-  const [careTasks, setCareTasks] = useState(INITIAL_CARE_TASKS)
-
-  const occupancy = buildOccupancy(stays)
-  const validation = validateStay(form, occupancy)
-  const selectedPet = PET_OPTIONS.find((p) => p.id === form.petId)
-  const totalKennels = selectedPet?.species === 'cat' ? 4 : 8
-
-  function handleFieldChange(field, value) {
-    setForm((prev) => ({ ...prev, [field]: value }))
-    setSuccessMessage('')
-  }
-
-  function handleSubmit(event) {
+  function book(event) {
     event.preventDefault()
-    if (!validation.valid || !selectedPet || !validation.availableKennel) {
-      setSuccessMessage('')
-      return
-    }
-
-    const startIndex = Number(form.checkIn)
-    const nights = Number(form.nights)
-    setStays((prev) => [
-      ...prev,
-      {
-        kennel: validation.availableKennel,
-        start: startIndex,
-        nights,
-        pet: selectedPet.petName,
-        type: 'new',
-      },
-    ])
-    setSuccessMessage(
-      `${selectedPet.petName} booked in ${validation.availableKennel} from ${DAYS[startIndex].label} for ${nights} night${nights === 1 ? '' : 's'}.`
-    )
-  }
-
-  function toggleCareTask(taskId) {
-    setCareTasks((prev) =>
-      prev.map((task) => (task.id === taskId ? { ...task, done: !task.done } : task))
-    )
+    booking.run(async () => {
+      const [id] = await call('pashu.boarding', 'create', [
+        [
+          {
+            pet_id: pet.id,
+            kennel_id: stay.kennel_id,
+            check_in: stay.check_in,
+            check_out: addDays(stay.check_in, stay.nights),
+            diet: diet.trim() || false,
+            medication: medication.trim() || false,
+          },
+        ],
+      ])
+      onBooked(id, stay.check_in)
+    })
   }
 
   return (
-    <Page title="Boarding" subtitle="8 dog kennels and 4 cat kennels">
-      <div className="board-layout">
-        <section className="card board-schedule-card" aria-label="Kennel boarding schedule">
-          <div className="board-legend" aria-label="Schedule legend">
-            <span className="board-legend-item">
-              <span className="board-swatch board-swatch--dog" aria-hidden="true" />
-              Dog staying
-            </span>
-            <span className="board-legend-item">
-              <span className="board-swatch board-swatch--cat" aria-hidden="true" />
-              Cat staying
-            </span>
-            <span className="board-legend-item">
-              <span className="board-swatch board-swatch--new" aria-hidden="true" />
-              New booking
-            </span>
-          </div>
-
-          <div className="board-grid-wrap">
-            <div className="board-grid-head">
-              <span>Kennel</span>
-              {DAYS.map((day) => (
-                <span key={day.key}>{day.short}</span>
-              ))}
-            </div>
-
-            <div className="board-rows">
-              {KENNELS.map((kennel) => (
-                <div key={kennel.id} className="board-row">
-                  <span className="board-kennel-label">{kennel.id}</span>
-                  {DAYS.map((day, dayIndex) => {
-                    const cell = occupancy[kennel.id][dayIndex]
-                    const cellClass = cell ? `board-cell board-cell--${cell.type}` : 'board-cell'
-                    return (
-                      <div key={day.key} className={cellClass}>
-                        {cell ? cell.pet : ''}
-                      </div>
-                    )
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <div className="board-side">
-          <form className="card board-book-card" onSubmit={handleSubmit} noValidate>
-            <h2>Book a stay</h2>
-
+    <form className="card board-book-card" onSubmit={book}>
+      <h2>Book a stay</h2>
+      <PetSelect value={petId} onChange={(chosen) => onPet(chosen?.id)} />
+      {pet && (
+        <>
+          <KennelPicker species={pet.species} value={stay} onChange={setStay} />
+          {pet.allergies && <p className="board-field-error">Allergies: {pet.allergies}</p>}
+          <div className="board-field-row">
             <label className="field">
-              Pet
-              <select
-                value={form.petId}
-                onChange={(e) => handleFieldChange('petId', e.target.value)}
-                className={validation.fieldErrors.petId ? 'board-input-invalid' : ''}
-                aria-invalid={Boolean(validation.fieldErrors.petId)}
-              >
-                <option value="">Select a pet</option>
-                {PET_OPTIONS.map((pet) => (
-                  <option key={pet.id} value={pet.id}>
-                    {pet.label}
-                  </option>
-                ))}
-              </select>
-              {validation.fieldErrors.petId && (
-                <span className="board-field-error" role="alert">
-                  {validation.fieldErrors.petId}
-                </span>
-              )}
+              Food
+              <input type="text" value={diet} onChange={(event) => setDiet(event.target.value)} />
             </label>
+            <label className="field">
+              Medicine to give
+              <input type="text" value={medication} onChange={(event) => setMedication(event.target.value)} />
+            </label>
+          </div>
+          <Messages error={booking.error} />
+          <button type="submit" className="btn board-submit-btn" disabled={booking.isBusy || !stay.kennel_id}>
+            Book stay
+          </button>
+        </>
+      )}
+    </form>
+  )
+}
 
-            <div className="board-field-row">
-              <label className="field">
-                Check in
-                <select
-                  value={form.checkIn}
-                  onChange={(e) => handleFieldChange('checkIn', e.target.value)}
-                  className={validation.fieldErrors.checkIn ? 'board-input-invalid' : ''}
-                  aria-invalid={Boolean(validation.fieldErrors.checkIn)}
-                >
-                  <option value="">Select date</option>
-                  {DAYS.map((day, index) => (
-                    <option key={day.key} value={String(index)}>
-                      {day.label}
-                    </option>
-                  ))}
-                </select>
-                {validation.fieldErrors.checkIn && (
-                  <span className="board-field-error" role="alert">
-                    {validation.fieldErrors.checkIn}
-                  </span>
-                )}
-              </label>
+// One stay: its status, its bill and the care checklist
+function StayCard({ stayId, onChanged, onClose }) {
+  const { can } = useSession()
+  const { data: stay, error, reload } = useLoad(() => call('pashu.boarding', 'get_stay', [[stayId]]), stayId)
+  const [pickedDay, setPickedDay] = useState(null)
+  const action = useAction()
 
-              <label className="field">
-                Nights
-                <select
-                  value={form.nights}
-                  onChange={(e) => handleFieldChange('nights', e.target.value)}
-                  className={validation.fieldErrors.nights ? 'board-input-invalid' : ''}
-                  aria-invalid={Boolean(validation.fieldErrors.nights)}
-                >
-                  <option value="">Select</option>
-                  {[1, 2, 3, 4, 5, 6, 7].map((count) => (
-                    <option key={count} value={String(count)}>
-                      {count}
-                    </option>
-                  ))}
-                </select>
-                {validation.fieldErrors.nights && (
-                  <span className="board-field-error" role="alert">
-                    {validation.fieldErrors.nights}
-                  </span>
-                )}
-              </label>
-            </div>
+  if (!stay) {
+    return (
+      <section className="card board-care-card">
+        <Messages error={error} isReady={false} />
+      </section>
+    )
+  }
 
-            {validation.fullSpecies && !successMessage && (
-              <div className="notice bad board-notice" role="alert">
-                <strong>No {validation.fullSpecies} kennel is free</strong>
-                <span>
-                  All {totalKennels} are booked for these dates. Try different dates.
-                </span>
-              </div>
-            )}
+  const days = [...new Set(stay.tasks.map((task) => task.day))]
+  const day = pickedDay || days.find((item) => item >= today()) || days.at(-1)
+  const canChange = can('front_desk', 'caretaker')
 
-            {validation.valid && !successMessage && (
-              <div className="notice ok board-notice" role="status">
-                <strong>Kennel {validation.availableKennel} is free</strong>
-                <span>
-                  {DAYS[Number(form.checkIn)].label} for {form.nights} night
-                  {Number(form.nights) === 1 ? '' : 's'}.
-                </span>
-                <button type="submit" className="btn board-submit-btn">
-                  Book stay
-                </button>
-              </div>
-            )}
+  const button = (label, method, className = 'btn-secondary') => (
+    <button
+      type="button"
+      className={className}
+      disabled={action.isBusy}
+      onClick={() =>
+        action.run(async () => {
+          await call('pashu.boarding', method, [[stay.id]])
+          if (method === 'action_cancel') onClose()
+          else reload()
+          onChanged()
+        })
+      }
+    >
+      {label}
+    </button>
+  )
 
-            {successMessage && (
-              <div className="notice ok board-notice" role="status">
-                <strong>Booking added.</strong>
-                <span>{successMessage}</span>
-              </div>
-            )}
-          </form>
-
-          <section className="card board-care-card" aria-label="Snoopy's care today">
-            <div className="board-care-head">
-              <h2>Snoopy&apos;s care today</h2>
-              <p className="muted">Kennel D1. Boiled rice, no dairy.</p>
-            </div>
-
-            <div className="board-care-list">
-              {careTasks.map((task) => (
-                <label key={task.id} className="board-care-item">
-                  <span className="board-care-label">
-                    <input
-                      type="checkbox"
-                      checked={task.done}
-                      onChange={() => toggleCareTask(task.id)}
-                    />
-                    <span className={task.done ? 'board-care-done' : ''}>{task.text}</span>
-                  </span>
-                  <span className="board-care-time">{task.time}</span>
-                </label>
-              ))}
-            </div>
-          </section>
-        </div>
+  return (
+    <section className="card board-care-card" aria-label={`${stay.pet}'s stay`}>
+      <div className="board-care-head">
+        <h2>{stay.pet}&apos;s stay</h2>
+        <p className="muted">
+          Kennel {stay.kennel}, {shortDay(stay.check_in)} to {shortDay(stay.check_out)} ({plural(stay.nights, 'night')}).
+          <br />
+          {stay.owner}, {stay.phone}
+          <br />
+          {[stay.diet, stay.medication && `Medicine: ${stay.medication}`, stay.allergies && `Allergies: ${stay.allergies}`]
+            .filter(Boolean)
+            .join('. ')}
+        </p>
       </div>
+      <div>
+        <span className={`chip ${stay.state === 'checked_in' ? 'ok' : 'warn'}`}>{capital(stay.state)}</span>{' '}
+        <span className="muted">{stay.progress}% of care done</span>
+      </div>
+      <Messages error={action.error} />
+      <div className="board-actions">
+        {canChange && stay.state === 'booked' && button('Check in', 'action_check_in', 'btn')}
+        {canChange && stay.state === 'checked_in' && button('Check out', 'action_check_out', 'btn')}
+        {can('front_desk') && stay.state !== 'cancelled' && (
+          <BillButton billId={stay.bill_id} boarding_ids={[stay.id]} />
+        )}
+        {canChange && stay.state === 'booked' && button('Cancel stay', 'action_cancel')}
+        <button type="button" className="btn-secondary" onClick={onClose}>
+          Close
+        </button>
+      </div>
+
+      {days.length > 0 && (
+        <label className="field">
+          Care on
+          <select value={day} onChange={(event) => setPickedDay(event.target.value)}>
+            {days.map((item) => (
+              <option key={item} value={item}>
+                {item === today() ? 'Today, ' : ''}
+                {weekDay(item)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="board-care-list">
+        {stay.tasks
+          .filter((task) => task.day === day)
+          .map((task) => (
+            <label key={task.id} className="board-care-item">
+              <span className="board-care-label">
+                <input
+                  type="checkbox"
+                  checked={task.is_done}
+                  disabled={!can('caretaker') || action.isBusy}
+                  onChange={() =>
+                    action.run(async () => {
+                      await call('pashu.care.task', 'mark_done', [[task.id], !task.is_done])
+                      reload()
+                    })
+                  }
+                />
+                <span className={task.is_done ? 'board-care-done' : ''} title={task.done_by || undefined}>
+                  {task.name}
+                </span>
+                {task.is_late && <span className="chip bad">Late</span>}
+              </span>
+              <span className="board-care-time">{task.time}</span>
+            </label>
+          ))}
+      </div>
+    </section>
+  )
+}
+
+// Design: docs/design/4-boarding.png
+function Boarding() {
+  const { can } = useSession()
+  const [params, setParams] = useSearchParams()
+  const from = params.get('day') || today()
+  const openId = Number(params.get('open')) || null
+  const petId = Number(params.get('pet')) || null
+  const days = Array.from({ length: DAYS_SHOWN }, (_, index) => addDays(from, index))
+
+  const { data, error, reload } = useLoad(
+    () => call('pashu.kennel', 'free_kennels', [from, addDays(from, DAYS_SHOWN)]),
+    from,
+    { keep: true },
+  )
+  const kennels = data?.kennels || []
+  const count = (species) => plural(kennels.filter((kennel) => kennel.species === species).length, `${species} kennel`)
+
+  function show(change) {
+    const next = { day: from, open: openId, pet: petId, ...change }
+    setParams(Object.fromEntries(Object.entries(next).filter(([, value]) => value)), { replace: true })
+  }
+
+  return (
+    <Page
+      title="Boarding"
+      subtitle={data ? `${count('dog')} and ${count('cat')}` : ''}
+      actions={
+        <>
+          <button type="button" className="btn-secondary" onClick={() => show({ day: addDays(from, -7) })}>
+            Week before
+          </button>
+          <input
+            type="date"
+            className="board-day"
+            aria-label="First day"
+            value={from}
+            onChange={(event) => event.target.value && show({ day: event.target.value })}
+          />
+          <button type="button" className="btn-secondary" onClick={() => show({ day: addDays(from, 7) })}>
+            Next week
+          </button>
+        </>
+      }
+    >
+      <Messages error={error} isReady={Boolean(data)} />
+      {data && (
+        <div className="board-layout">
+          <section className="card board-schedule-card" aria-label="Kennel boarding schedule">
+            <div className="board-legend" aria-label="Schedule legend">
+              <span className="board-legend-item">
+                <span className="board-swatch board-swatch--dog" aria-hidden="true" />
+                Dog staying
+              </span>
+              <span className="board-legend-item">
+                <span className="board-swatch board-swatch--cat" aria-hidden="true" />
+                Cat staying
+              </span>
+              <span className="board-legend-item">
+                <span className="board-swatch board-swatch--new" aria-hidden="true" />
+                Opened
+              </span>
+            </div>
+            <Board kennels={kennels} days={days} openId={openId} onOpen={(id) => show({ open: id, pet: null })} />
+          </section>
+
+          <div className="board-side">
+            {openId ? (
+              <StayCard key={openId} stayId={openId} onChanged={reload} onClose={() => show({ open: null })} />
+            ) : (
+              <p className="muted">Choose a stay on the board to see its care list.</p>
+            )}
+            {can('front_desk') && !openId && (
+              <BookStay
+                petId={petId}
+                onPet={(id) => show({ pet: id })}
+                onBooked={(id, checkIn) => {
+                  const isShown = days.includes(checkIn)
+                  show({ open: id, pet: null, day: isShown ? from : checkIn })
+                  reload()
+                }}
+              />
+            )}
+          </div>
+        </div>
+      )}
     </Page>
   )
 }

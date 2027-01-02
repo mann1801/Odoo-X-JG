@@ -153,7 +153,7 @@ Each screen has its own file, so we don't edit the same one:
 | Appointments | `Appointments.jsx` | `2-appointments.png` |
 | Vet visit | `Visit.jsx` | `3-vet-visit.png` |
 | Boarding | `Boarding.jsx` | `4-boarding.png` |
-| Bills | `Bill.jsx` | `5-bill.png` |
+| Bills | `Bills.jsx` (list), `Bill.jsx` (one bill) | `5-bill.png` |
 | Dashboard | `Dashboard.jsx` | `6-dashboard.png` |
 | Pets and owners | `Pets.jsx` | `pets.png` |
 | Health card | `HealthCard.jsx` | `health-card.png` |
@@ -169,11 +169,12 @@ put them in a CSS file next to it. Tell the team before changing `index.css` or 
 
 ### See it inside Odoo
 Run `npm run build`, then install the module once with `./update.sh pashumitra` in `backend/` (or from
-**Apps** without Docker). Log in to Odoo and open **PashuMitra**, or go to http://localhost:8069/pashumitra.
+**Apps** without Docker). Go to http://localhost:8069/pashumitra and log in with your Odoo user. Each user needs a
+clinic role: a manager sets it in Odoo, in **Settings > Users**.
 After later changes, run `npm run build` and refresh. Git ignores the built files.
 
 ### Connect to Odoo
-In development, calls to `/web/...` and `/json/...` are sent to Odoo at `http://localhost:8069`. To use
+In development, calls to `/web/...`, `/json/...` and `/pashumitra/...` are sent to Odoo at `http://localhost:8069`. To use
 the shared server instead, create `frontend/.env.local` with the line below and restart `npm run dev`:
 
 ```

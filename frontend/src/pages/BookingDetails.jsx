@@ -1,286 +1,248 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import BillButton from '../components/BillButton.jsx'
+import EnquiryFields from '../components/EnquiryFields.jsx'
+import KennelPicker from '../components/KennelPicker.jsx'
+import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
-import useEnquiries from '../context/useEnquiries.js'
+import SlotPicker from '../components/SlotPicker.jsx'
+import { STATUSES, toForm, toValues } from '../enquiry.js'
+import { capital, longDay, today } from '../format.js'
+import useAction from '../hooks/useAction.js'
+import useLoad from '../hooks/useLoad.js'
+import { call } from '../odoo.js'
+import './Boarding.css'
 import './BookingDetails.css'
+import './Enquiries.css'
 
-const wantsOptions = ['Vet consultation', 'Boarding', 'Full grooming']
-const sourceOptions = ['Call', 'Walk-in', 'WhatsApp']
+// What was booked, with links to carry on
+function Booked({ enquiry }) {
+  const { booking } = enquiry
+  const source = { appointment: { appointment_ids: [booking.id] }, stay: { boarding_ids: [booking.id] } }[booking.kind]
+  return (
+    <section className="card booking-details-card">
+      <h2>Booked</h2>
+      <div className="notice ok" role="status">
+        <strong>
+          {enquiry.service} for {enquiry.pet_name}
+        </strong>
+        <br />
+        {[longDay(booking.day), booking.time, booking.with].filter(Boolean).join(', ')}. Status:{' '}
+        {capital(booking.state).toLowerCase()}.
+      </div>
+      <div className="booking-detail-actions">
+        {booking.kind === 'appointment' && (
+          <Link className="btn" to={`/appointments?day=${booking.day}&open=${booking.id}`}>
+            Open in the schedule
+          </Link>
+        )}
+        {booking.kind === 'appointment' && enquiry.service_type === 'consultation' && (
+          <Link className="btn-secondary" to={`/visit/${booking.id}`}>
+            Vet visit
+          </Link>
+        )}
+        {booking.kind === 'stay' && (
+          <Link className="btn" to={`/boarding?day=${booking.day}&open=${booking.id}`}>
+            Open on the board
+          </Link>
+        )}
+        <BillButton billId={booking.bill_id} {...source} />
+        <Link className="btn-secondary" to={`/pets/${enquiry.pet_id}`}>
+          Pet record
+        </Link>
+      </div>
+    </section>
+  )
+}
 
-function BookingDetails() {
-  const { enquiryId } = useParams()
-  const id = Number(enquiryId)
-  const { enquiries, setEnquiries } = useEnquiries()
-  const enquiry = enquiries.find((item) => item.id === id)
-  const [editing, setEditing] = useState({ id: null, values: null })
-  const [notice, setNotice] = useState('')
-  const [errors, setErrors] = useState({})
-  const form = !enquiry
-    ? null
-    : editing.id === id
-      ? editing.values
-      : {
-          ...enquiry,
-          phone: enquiry.phone.replace(/\D/g, ''),
-          bookingDate: enquiry.bookingDate || '',
-          startTime: enquiry.startTime || '',
-          endTime: enquiry.endTime || '',
-        }
+// Choose when, then turn the enquiry into an owner, a pet and a booking
+function BookIt({ enquiry, form, service, onBooked }) {
+  const [slot, setSlot] = useState(null)
+  const [stay, setStay] = useState({ check_in: today(), nights: 1, kennel_id: null })
+  const [diet, setDiet] = useState('')
+  const [medication, setMedication] = useState('')
+  const booking = useAction()
 
-  function updateForm(event) {
-    const { name, value } = event.target
-    const filteredValue =
-      name === 'owner' || name === 'pet'
-        ? value.replace(/[^A-Za-z ]/g, '').replace(/ {2,}/g, ' ')
-        : name === 'phone'
-          ? value.replace(/\D/g, '').slice(0, 10)
-          : value
-    setEditing((current) => ({
-      id,
-      values: { ...(current.id === id ? current.values : form), [name]: filteredValue },
-    }))
-    setErrors((current) => {
-      const next = { ...current }
-      delete next[name]
-      if (name === 'startTime' || name === 'endTime') {
-        delete next.endTime
-      }
-      return next
+  if (!service || !form.pet_species) {
+    return <p className="muted">Choose dog or cat and what the owner wants to see the free times.</p>
+  }
+
+  const isVisit = ['consultation', 'grooming'].includes(service.type)
+  const isStay = service.type === 'boarding'
+
+  const book = () =>
+    booking.run(async () => {
+      if (!document.getElementById('enquiry-form').reportValidity()) return
+      const details = isVisit
+        ? { start: slot.start, staff_id: slot.staff_id, room_id: slot.room_id }
+        : isStay
+          ? { ...stay, diet: diet.trim() || false, medication: medication.trim() || false }
+          : {}
+      await call('crm.lead', 'save_enquiry', [toValues(form), enquiry.id])
+      onBooked(await call('crm.lead', 'book', [[enquiry.id]], details))
     })
-    setNotice('')
-  }
 
-  function validateForm() {
-    const nextErrors = {}
-    const owner = form.owner.trim()
-    const pet = form.pet.trim()
+  return (
+    <>
+      {isVisit && (
+        <SlotPicker
+          serviceId={service.id}
+          petId={enquiry.pet_id}
+          temperament={form.pet_temperament}
+          picked={slot}
+          onPick={setSlot}
+        />
+      )}
+      {isStay && (
+        <div className="booking-picker">
+          <KennelPicker species={form.pet_species} value={stay} onChange={setStay} />
+          <div className="booking-fields-grid">
+            <label className="field">
+              Food
+              <input type="text" value={diet} onChange={(event) => setDiet(event.target.value)} />
+            </label>
+            <label className="field">
+              Medicine to give
+              <input type="text" value={medication} onChange={(event) => setMedication(event.target.value)} />
+            </label>
+          </div>
+        </div>
+      )}
+      {!isVisit && !isStay && <p>{service.name} has no date. Converting it makes the bill.</p>}
+      {slot && <div className="notice ok">{slot.label}</div>}
+      <Messages error={booking.error} />
+      <div className="booking-detail-actions">
+        <button
+          type="button"
+          className="btn"
+          disabled={booking.isBusy || (isVisit && !slot) || (isStay && !stay.kennel_id)}
+          onClick={book}
+        >
+          Convert to Booking
+        </button>
+      </div>
+    </>
+  )
+}
 
-    if (!owner) {
-      nextErrors.owner = 'Owner name is required.'
-    }
-
-    if (!/^\d{10}$/.test(form.phone)) {
-      nextErrors.phone = 'Enter a 10-digit phone number.'
-    }
-
-    if (!pet) {
-      nextErrors.pet = 'Pet name is required.'
-    }
-
-    if (!form.wants) {
-      nextErrors.wants = 'Select what the customer wants.'
-    }
-    if (!form.source) {
-      nextErrors.source = 'Select an enquiry source.'
-    }
-    if (!form.bookingDate) {
-      nextErrors.bookingDate = 'Select a booking date.'
-    }
-    if (!form.startTime) {
-      nextErrors.startTime = 'Select a start time.'
-    }
-    if (!form.endTime) {
-      nextErrors.endTime = 'Select an end time.'
-    }
-    if (form.startTime && form.endTime && form.startTime > form.endTime) {
-      nextErrors.endTime = 'End time must be on or after the start time.'
-    }
-
-    setErrors(nextErrors)
-    return Object.keys(nextErrors).length === 0
-  }
-
-  function persistDetails(status) {
-    const updatedEnquiry = {
-      ...form,
-      owner: form.owner.trim(),
-      phone: form.phone,
-      pet: form.pet.trim(),
-      status,
-    }
-    setEditing({ id, values: updatedEnquiry })
-    setEnquiries((current) =>
-      current.map((item) => (item.id === id ? updatedEnquiry : item)),
-    )
-  }
+function Details({ enquiry, options, onChange }) {
+  const [form, setForm] = useState(() => toForm(enquiry))
+  const [notice, setNotice] = useState('')
+  const saving = useAction()
+  const service = options.find((product) => product.id === Number(form.clinic_service_id))
 
   function saveDetails(event) {
     event.preventDefault()
-    if (!validateForm()) {
+    setNotice('')
+    saving.run(async () => {
+      const saved = await call('crm.lead', 'save_enquiry', [toValues(form), enquiry.id])
+      setForm(toForm(saved))
+      onChange(saved)
+      setNotice('Enquiry details saved.')
+    })
+  }
+
+  const change = (method) => () =>
+    saving.run(async () => {
+      await call('crm.lead', method, [[enquiry.id]])
       setNotice('')
-      return
-    }
-    persistDetails(enquiry.status)
-    setNotice('Enquiry details saved.')
-  }
-
-  function updateStatus(status) {
-    setEnquiries((current) =>
-      current.map((item) => (item.id === id ? { ...item, status } : item)),
-    )
-    setNotice(status === 'Converted' ? 'Converted to booking.' : 'Enquiry marked as lost.')
-  }
-
-  function convertToBooking() {
-    if (!validateForm()) {
-      setNotice('')
-      return
-    }
-    persistDetails('Converted')
-    setNotice('Converted to booking.')
-  }
-
-  function field(name, label, options, type = 'text') {
-    const required = [
-      'owner',
-      'phone',
-      'pet',
-      'wants',
-      'source',
-      'bookingDate',
-      'startTime',
-      'endTime',
-    ].includes(name)
-    return (
-      <label className="field" key={name}>
-        <span>
-          {label}
-          {required && (
-            <span className="booking-required-mark" aria-label="required">
-              {' '}*
-            </span>
-          )}
-        </span>
-        {options ? (
-          <select
-            name={name}
-            value={form[name] || ''}
-            onChange={updateForm}
-            required={required}
-            aria-invalid={Boolean(errors[name])}
-            aria-describedby={errors[name] ? `${name}-error` : undefined}
-          >
-            <option value="">Select {label.toLowerCase()}</option>
-            {options.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <input
-            name={name}
-            type={type}
-            value={form[name] || ''}
-            onChange={updateForm}
-            required={required}
-            pattern={
-              name === 'phone'
-                ? '[0-9]{10}'
-                : undefined
-            }
-            inputMode={name === 'phone' ? 'numeric' : undefined}
-            aria-invalid={Boolean(errors[name])}
-            aria-describedby={errors[name] ? `${name}-error` : undefined}
-          />
-        )}
-        {errors[name] && (
-          <span className="booking-field-error" id={`${name}-error`}>
-            {errors[name]}
-          </span>
-        )}
-      </label>
-    )
-  }
-
-  if (!enquiry || !form) {
-    return (
-      <Page title="Booking Details" subtitle="Enquiry not found">
-        <section className="card booking-details-card">
-          <p>This enquiry is no longer available.</p>
-          <Link className="btn-secondary booking-back-link" to="/">
-            Back to Enquiries
-          </Link>
-        </section>
-      </Page>
-    )
-  }
+      onChange(await call('crm.lead', 'get_enquiry', [[enquiry.id]]))
+    })
 
   return (
-    <Page
-      title="Booking Details"
-      subtitle={`Enquiry for ${enquiry.owner}`}
-      actions={
-        <Link className="btn-secondary booking-back-link" to="/">
-          Back to Enquiries
-        </Link>
-      }
-    >
+    <>
       <section className="card booking-details-card">
         <div className="booking-details-heading">
-          <h2>{form.pet || 'Pet details'}</h2>
-          <span className={`enquiry-status status-${enquiry.status.toLowerCase()}`}>
-            {enquiry.status}
+          <h2>{enquiry.contact_name}</h2>
+          <span className={`enquiry-status status-${STATUSES[enquiry.status].toLowerCase()}`}>
+            {STATUSES[enquiry.status]}
           </span>
         </div>
-        <form className="booking-details-form" onSubmit={saveDetails} noValidate>
-          {Object.keys(errors).length > 0 && (
-            <div className="notice bad booking-validation-summary" role="alert">
-              <strong>Fix these issues before continuing:</strong>
-              <ul>
-                {Object.entries(errors).map(([name, message]) => (
-                  <li key={name}>{message}</li>
-                ))}
-              </ul>
-            </div>
+        <form id="enquiry-form" className="booking-details-form" onSubmit={saveDetails}>
+          {enquiry.pet_id && (
+            <p className="muted">
+              The owner and pet are saved. Change them on the <Link to={`/pets/${enquiry.pet_id}`}>pet record</Link>.
+            </p>
           )}
           <div className="booking-fields-grid">
-            {field('owner', 'Owner name')}
-            {field('phone', 'Phone number')}
-            {field('pet', 'Pet name')}
-            {field('breed', 'Breed')}
-            {field('age', 'Age')}
-            {field('weight', 'Weight')}
-            {field('temperament', 'Temperament')}
-            {field('allergies', 'Allergies')}
-            {field('wants', 'Wants', wantsOptions)}
-            {field('source', 'Source', sourceOptions)}
-            {field('bookingDate', 'Booking Date', null, 'date')}
-            {field('startTime', 'Start Time', null, 'time')}
-            {field('endTime', 'End Time', null, 'time')}
+            <EnquiryFields form={form} onChange={setForm} options={options} isLocked={Boolean(enquiry.pet_id)} />
           </div>
           <label className="field">
             Notes
-            <textarea name="notes" rows="4" value={form.notes || ''} onChange={updateForm} />
+            <textarea rows="3" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
           </label>
           {notice && (
             <div className="notice ok" role="status">
               {notice}
             </div>
           )}
+          <Messages error={saving.error} />
           <div className="booking-detail-actions">
-            <button type="submit" className="btn">
+            <button type="submit" className="btn-secondary" disabled={saving.isBusy}>
               Save Changes
             </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={convertToBooking}
-              disabled={enquiry.status === 'Converted'}
-            >
-              Convert to Booking
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => updateStatus('Lost')}
-              disabled={enquiry.status === 'Lost'}
-            >
-              Mark as Lost
-            </button>
+            {enquiry.status === 'new' && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={saving.isBusy}
+                onClick={change('action_set_lost')}
+              >
+                Mark as Lost
+              </button>
+            )}
+            {enquiry.status === 'lost' && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={saving.isBusy}
+                onClick={change('action_unarchive')}
+              >
+                Reopen
+              </button>
+            )}
           </div>
         </form>
       </section>
+
+      {enquiry.status === 'booked' && <Booked enquiry={enquiry} />}
+      {enquiry.status === 'new' && (
+        <section className="card booking-details-card">
+          <h2>Book it</h2>
+          <BookIt
+            key={`${form.clinic_service_id} ${form.pet_species} ${form.pet_temperament}`}
+            enquiry={enquiry}
+            form={form}
+            service={service}
+            onBooked={onChange}
+          />
+        </section>
+      )}
+    </>
+  )
+}
+
+function BookingDetails() {
+  const id = Number(useParams().enquiryId)
+  const { data, error, setData } = useLoad(
+    () => Promise.all([call('crm.lead', 'get_enquiry', [[id]]), call('pashu.app', 'options')]),
+    id,
+  )
+
+  return (
+    <Page
+      title="Booking details"
+      subtitle="Check the details, choose a time, and convert the enquiry"
+      actions={
+        <Link className="btn-secondary booking-back-link" to="/">
+          Back to enquiries
+        </Link>
+      }
+    >
+      <Messages error={error} isReady={Boolean(data)} />
+      {data && (
+        <Details key={id} enquiry={data[0]} options={data[1]} onChange={(enquiry) => setData([enquiry, data[1]])} />
+      )}
     </Page>
   )
 }

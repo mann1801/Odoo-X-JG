@@ -183,19 +183,21 @@ class Appointment(models.Model):
         ], order='start')
 
     @api.model
-    def _why_not(self, person, service, pet):
+    def _why_not(self, person, service, pet, temperament=None):
         """Why this person can't do this service for this pet, or False if they can."""
         if person.clinic_role != ROLE_FOR_SERVICE[service.clinic_type]:
             return self.env._("Doesn't do this service")
-        if service.clinic_type == 'grooming' and pet and pet.temperament != 'calm' and not person.is_senior:
-            return self.env._("Only a senior groomer can take %s", pet.name)
+        temperament = pet.temperament or temperament or 'calm'
+        if service.clinic_type == 'grooming' and temperament != 'calm' and not person.is_senior:
+            return self.env._("Only a senior groomer can take %s", pet.name or self.env._("this pet"))
         return False
 
     @api.model
-    def free_slots(self, service_id, day, pet_id=None):
+    def free_slots(self, service_id, day, pet_id=None, temperament=None):
         """API: one day's schedule, with every time this pet can be booked for this service.
 
         Each free time has the room already chosen, so it can be passed straight to `create`.
+        Pass `temperament` when the pet is still only an enquiry.
         """
         self.check_access('read')
         service = self.env['product.product'].sudo().browse(service_id).exists()
@@ -217,7 +219,7 @@ class Appointment(models.Model):
 
         staff = []
         for person in people:
-            reason, slots, start = self._why_not(person, service, pet), [], opens
+            reason, slots, start = self._why_not(person, service, pet, temperament), [], opens
             while not reason and start + length <= closes:
                 stop = start + length
                 overlapping = [a for a_start, a_stop, a in busy if a_start < stop and a_stop > start]
@@ -244,6 +246,12 @@ class Appointment(models.Model):
                 'booked': [{
                     'id': a.id,
                     'pet': a.pet_id.name,
+                    'pet_id': a.pet_id.id,
+                    'owner': a.owner_id.name,
+                    'phone': a.owner_phone,
+                    'service': a.service_id.name,
+                    'service_id': a.service_id.id,
+                    'bill_id': a.sale_order_id.id,
                     'kind': a.kind,
                     'room': a.room_id.name,
                     'state': a.state,
@@ -259,6 +267,33 @@ class Appointment(models.Model):
             'opens': time_label(opens),
             'closes': time_label(closes),
             'staff': staff,
+        }
+
+    @api.model
+    def vet_day(self, day=None):
+        """API: the consultations of one day. Without a day: today, or the next day that has any.
+
+        A vet sees their own pets. The front desk and the manager see everyone's.
+        """
+        self.check_access('read')
+        domain = [('kind', '=', 'consultation'), ('state', 'not in', ('cancelled', 'no_show'))]
+        user = self.env.user
+        if not self.env.su and not user.has_group('pashumitra.group_front_desk'):
+            domain.append(('staff_id', 'in', user.sudo().all_employee_ids.ids))
+        midnight = datetime.combine(fields.Date.to_date(day) or clinic_today(), time())
+        if not day:
+            upcoming = self.sudo().search([*domain, ('start', '>=', to_utc(midnight))], order='start', limit=1)
+            if upcoming:
+                midnight = datetime.combine(to_clinic_time(upcoming.start).date(), time())
+        appointments = self.sudo().search([
+            *domain, ('start', '>=', to_utc(midnight)), ('start', '<', to_utc(midnight + timedelta(days=1))),
+        ], order='start, id')
+        return {
+            'day': fields.Date.to_string(midnight.date()),
+            'appointments': [{
+                'id': a.id, 'time': time_label(to_clinic_time(a.start)), 'pet': a.pet_id.name,
+                'staff': a.staff_id.name, 'state': a.state,
+            } for a in appointments],
         }
 
     @api.model

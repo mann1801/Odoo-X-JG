@@ -5,7 +5,7 @@ from dateutil.relativedelta import relativedelta
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
-from .common import clinic_today
+from .common import clinic_today, to_clinic_time
 from .res_company import PAYMENT_JOURNALS
 
 PHARMACY = ('medicine', 'vaccine', 'food')
@@ -394,17 +394,69 @@ class SaleOrder(models.Model):
                 'amount': payment.amount,
                 'reference': payment.memo,
             } for payment in bill.invoice_ids._get_reconciled_payments().sorted('id')],
-            'stock': self._get_stock_to_use(items),
+            'stock': self._get_stock(items.product_id),
+            'has_stay': bool(items.boarding_id),  # so the screen can offer a 50% advance
+            'owner_pets': [{'id': pet.id, 'name': pet.name} for pet in bill.partner_id.pet_ids],
             'pdf_url': f'/pashumitra/bill/{bill.id}.pdf' if invoice else False,
         }
 
     @api.model
-    def _get_stock_to_use(self, items):
-        """For each stocked item, how many are left and which batch goes first."""
+    def get_bills(self):
+        """API: what still needs a bill, and the latest bills."""
+        bills = self._get_bill()
+        since = clinic_today() - relativedelta(days=30)
+        not_billed = ['|', ('sale_order_id', '=', False), ('sale_order_id.state', '=', 'cancel')]
+        appointments = bills.env['pashu.appointment'].search([
+            ('state', 'in', ('checked_in', 'completed')), ('start', '>=', since), *not_billed], order='start desc')
+        stays = bills.env['pashu.boarding'].search([
+            ('state', '!=', 'cancelled'), ('check_out', '>=', since), *not_billed], order='check_in desc')
+
+        def owner_and_day(appointment):
+            return appointment.pet_id.owner_id, to_clinic_time(appointment.start).date()
+
+        to_bill = [{  # one bill for everything this owner's pets came for on one day
+            'appointment_ids': group.ids,
+            'boarding_ids': [],
+            'owner': owner.name,
+            'pets': ", ".join(dict.fromkeys(group.pet_id.mapped('name'))),
+            'for': ", ".join(dict.fromkeys(group.service_id.mapped('name'))),
+            'day': fields.Date.to_string(day),
+        } for (owner, day), group in appointments.grouped(owner_and_day).items()]
+        to_bill += [{
+            'appointment_ids': [],
+            'boarding_ids': stay.ids,
+            'owner': stay.owner_id.name,
+            'pets': stay.pet_id.name,
+            'for': self.env._("Boarding, 1 night") if stay.nights == 1 else self.env._(
+                "Boarding, %s nights", stay.nights),
+            'day': fields.Date.to_string(stay.check_in),
+        } for stay in stays]
+
+        orders = bills.search(
+            [('company_id', '=', bills.env.company.id), ('state', '!=', 'cancel')], order='id desc', limit=100)
+        return {'to_bill': to_bill, 'bills': [order._get_summary() for order in orders]}
+
+    def _get_summary(self):
+        invoice = self._get_final_invoices()[:1]
+        return {
+            'id': self.id,
+            'number': invoice.name or self.name,
+            'state': self.bill_state,
+            'owner': self.partner_id.name,
+            'phone': self.partner_id.phone,
+            'pets': ", ".join(dict.fromkeys(self.order_line.pet_id.mapped('name'))),
+            'day': fields.Date.to_string(invoice.invoice_date or to_clinic_time(self.date_order).date()),
+            'total': self.amount_total,
+            'due': invoice.amount_residual if invoice else self.amount_total - self._get_paid_amount(),
+        }
+
+    @api.model
+    def _get_stock(self, products):
+        """For each stocked product, how many are left and which batch goes first."""
         warehouse = self.env['res.company']._get_clinic()._get_warehouse()
         stock = []
-        for product in items.product_id.filtered('is_storable'):
-            product = product.sudo().with_context(warehouse_id=warehouse.id)
+        for product in products.sudo().filtered('is_storable'):
+            product = product.with_context(warehouse_id=warehouse.id)
             batches = self.env['stock.quant'].sudo().search([
                 ('product_id', '=', product.id), ('location_id', 'child_of', warehouse.lot_stock_id.id),
                 ('quantity', '>', 0), '|', ('removal_date', '=', False), ('removal_date', '>', fields.Datetime.now()),
