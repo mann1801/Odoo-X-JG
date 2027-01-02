@@ -10,7 +10,7 @@ if [ -z "$module" ] || [ ! -f "addons/$module/__manifest__.py" ]; then
 fi
 docker compose up -d --wait db
 db="tests_$$"
-docker compose run --rm -T odoo odoo -d "$db" -i "$module" --test-tags "/$module" --stop-after-init --no-http
+docker compose run --rm -T odoo odoo -d "$db" --db-filter "^$db\$" -i "$module" --test-tags "/$module" --stop-after-init --no-http
 result=$?
 docker compose exec -T db dropdb -U odoo --if-exists "$db"
 [ $result -eq 0 ] && echo "TESTS PASSED" || echo "TESTS FAILED: read the ERROR lines above"

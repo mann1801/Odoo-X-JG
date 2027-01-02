@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_open_app" model="ir.actions.act_url">
+        <field name="name">PashuMitra</field>
+        <field name="url">/pashumitra</field>
+        <field name="target">self</field>
+    </record>
+
+    <!-- Keep this after Odoo's own menus: Odoo opens the first menu as its home page,
+         and this one leaves Odoo for our React app. -->
+    <menuitem id="menu_root"
+        name="PashuMitra"
+        action="action_open_app"
+        web_icon="pashumitra,static/description/icon.png"
+        sequence="600"/>
+</odoo>

@@ -4,6 +4,7 @@
 |---|---|
 | `backend/` | Our Odoo 20 Community modules, plus a Docker setup to run them |
 | `frontend/` | React app (Vite, JavaScript) |
+| `docs/design/` | Pictures of the screens we are building |
 
 Everyone must use **Odoo 20 Community**. You can run it with or without Docker. The module code is
 the same either way.
@@ -24,8 +25,11 @@ Your code reaches the shared server after it is merged into `dev` and the Mac's 
 
 ```bash
 cd ~/odoo-server && git pull
-cd backend && ./update.sh module_name
+npm --prefix frontend ci && npm --prefix frontend run build
+cd backend && ./update.sh pashumitra
 ```
+
+For a change in `frontend/` only, skip the last line: Odoo shows the new build after a refresh.
 
 Odoo is offline for a short time during an update, so tell the team first.
 
@@ -136,13 +140,36 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The page updates when you save a file. Start with `src/App.jsx`.
+Open http://localhost:5173. The page updates when you save a file.
+
+Each screen has its own file, so we don't edit the same one:
+
+| Screen | File in `frontend/src/pages/` | Picture in `docs/design/` |
+|---|---|---|
+| Enquiries | `Enquiries.jsx` | `1-enquiries.png` |
+| Appointments | `Appointments.jsx` | `2-appointments.png` |
+| Vet visit | `Visit.jsx` | `3-vet-visit.png` |
+| Boarding | `Boarding.jsx` | `4-boarding.png` |
+| Bills | `Bill.jsx` | `5-bill.png` |
+| Dashboard | `Dashboard.jsx` | `6-dashboard.png` |
+| Pets and owners | `Pets.jsx` | `pets.png` |
+| Health card | `HealthCard.jsx` | `health-card.png` |
+
+The menu, page links, colors, buttons, forms and tables are ready. See them all at
+http://localhost:5173/#/styles and copy from `src/pages/Styles.jsx`. If a screen needs its own styles,
+put them in a CSS file next to it. Tell the team before changing `index.css` or `components/`.
 
 | Task | Command |
 |---|---|
 | Check the code for mistakes | `npm run lint` |
-| Build the final files into `dist/` | `npm run build` |
+| Build the app into our Odoo module | `npm run build` |
 
+### See it inside Odoo
+Run `npm run build`, then install the module once with `./update.sh pashumitra` in `backend/` (or from
+**Apps** without Docker). Log in to Odoo and open **PashuMitra**, or go to http://localhost:8069/pashumitra.
+After later changes, run `npm run build` and refresh. Git ignores the built files.
+
+### Connect to Odoo
 In development, calls to `/web/...` and `/json/...` are sent to Odoo at `http://localhost:8069`. To use
 the shared server instead, create `frontend/.env.local` with the line below and restart `npm run dev`:
 
