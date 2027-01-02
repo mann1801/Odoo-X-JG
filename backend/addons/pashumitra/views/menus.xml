@@ -13,4 +13,33 @@
         action="action_open_app"
         web_icon="pashumitra,static/description/icon.png"
         sequence="600"/>
+
+    <!-- The same data on Odoo's own screens -->
+    <menuitem id="menu_clinic" name="PashuMitra Clinic" web_icon="pashumitra,static/description/icon.png"
+        sequence="590" groups="group_staff">
+        <menuitem id="menu_reception" name="Reception" sequence="10">
+            <menuitem id="menu_enquiries" action="enquiry_action" sequence="10" groups="group_front_desk"/>
+            <menuitem id="menu_appointments" action="appointment_action" sequence="20"/>
+            <menuitem id="menu_bills" action="bill_action" sequence="25" groups="group_front_desk"/>
+            <menuitem id="menu_pets" action="pet_action" sequence="30"/>
+            <menuitem id="menu_owners" action="owner_action" sequence="40"/>
+        </menuitem>
+        <menuitem id="menu_medical" name="Medical" sequence="20">
+            <menuitem id="menu_visits" action="visit_action" sequence="10" groups="group_vet,group_front_desk"/>
+            <menuitem id="menu_vaccinations" action="vaccination_action" sequence="20"/>
+        </menuitem>
+        <menuitem id="menu_boarding" name="Boarding" sequence="30">
+            <menuitem id="menu_stays" action="boarding_action" sequence="10"/>
+            <menuitem id="menu_care_tasks" action="care_task_action" sequence="20"/>
+        </menuitem>
+        <menuitem id="menu_reports" name="Reports" sequence="40" groups="group_manager">
+            <menuitem id="menu_appointment_report" action="appointment_report_action"/>
+        </menuitem>
+        <menuitem id="menu_setup" name="Setup" sequence="50" groups="group_manager">
+            <menuitem id="menu_products" action="product_action" sequence="10"/>
+            <menuitem id="menu_staff" action="staff_action" sequence="20" groups="hr.group_hr_user"/>
+            <menuitem id="menu_rooms" action="room_action" sequence="30"/>
+            <menuitem id="menu_kennels" action="kennel_action" sequence="40"/>
+        </menuitem>
+    </menuitem>
 </odoo>

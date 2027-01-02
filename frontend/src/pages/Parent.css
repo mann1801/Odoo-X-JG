@@ -1,0 +1,95 @@
+/* The pet parent's screens, made for a phone. They match the health card. */
+.parent {
+  max-width: 560px;
+  min-height: 100vh;
+  margin: 0 auto;
+}
+
+.parent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px;
+  background: var(--green-dark);
+  color: #d5e5df;
+  font-size: 14px;
+}
+
+.parent-head h1 {
+  color: #fff;
+  font-size: 26px;
+}
+
+.parent-head a,
+.parent-head button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  line-height: 44px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.parent-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.parent-pet {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.parent-photo {
+  flex: 0 0 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--yellow);
+  color: var(--green-dark);
+  font: 700 24px var(--heading);
+  object-fit: cover;
+}
+
+.parent-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.parent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e3eae7;
+}
+
+.parent-row > :last-child {
+  flex: none;
+}
+
+/* Stays in view while the parent scrolls through the free times */
+.parent-confirm {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 -16px -16px;
+  padding: 14px 16px 18px;
+  border-top: 1px solid #d5dfdb;
+  background: #fff;
+}

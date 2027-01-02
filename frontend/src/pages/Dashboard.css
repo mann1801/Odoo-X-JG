@@ -1,0 +1,334 @@
+/* Dashboard screen matching docs/design/6-dashboard.png */
+.layout:has(.dash-layout) {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.page:has(.dash-layout) {
+  height: 100vh;
+  gap: 12px;
+  padding: 16px 28px 14px;
+  overflow: hidden;
+}
+
+.page:has(.dash-layout) .page-header h1 {
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+.page:has(.dash-layout) .page-header .muted {
+  font-size: 13px;
+}
+
+/* Header range filter buttons */
+.dash-ranges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dash-range-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+
+.dash-range-btn--active {
+  border-color: var(--green);
+  background: var(--green-light);
+  color: #0b4639;
+}
+
+.dash-range-btn--active:hover {
+  background: var(--green-light);
+}
+
+/* Main dashboard vertical stack */
+.dash-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+
+/* Row 1: 5 KPI cards */
+.dash-kpis {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dash-kpi-card {
+  gap: 3px;
+  padding: 12px 16px;
+}
+
+.dash-kpi-label {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.dash-kpi-value {
+  color: var(--ink);
+  font-family: var(--heading);
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.dash-kpi-sub {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+/* Rows 2 & 3: Asymmetric 2-column grid matching 619px : 440px reference */
+.dash-row {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 619fr) minmax(0, 440fr);
+  gap: 16px;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.dash-row--mid {
+  flex: 1.08 1 0;
+}
+
+.dash-card {
+  min-height: 0;
+  gap: 10px;
+  padding: 14px 18px;
+  overflow: hidden;
+}
+
+.dash-card h2 {
+  flex: 0 0 auto;
+  color: var(--ink);
+  font-size: 17.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* Income by service horizontal bars */
+.dash-bars {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 6px;
+}
+
+.dash-bar-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 74px;
+  align-items: center;
+  gap: 12px;
+}
+
+.dash-bar-label {
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.dash-bar-track {
+  height: 22px;
+  border-radius: 4px;
+  background: #edf2f0;
+  overflow: hidden;
+}
+
+.dash-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: #7fb5a3;
+}
+
+.dash-bar-fill--top {
+  background: var(--green);
+}
+
+.dash-bar-amount {
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Needs attention alerts */
+.dash-alerts {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.dash-alert {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+/* Bottom tables */
+.dash-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.dash-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dash-table thead th {
+  padding: 4px 8px 7px;
+  border-bottom: 1px solid #c3d0cb;
+  color: #43544e;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.dash-table tbody th,
+.dash-table tbody td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #e3eae7;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.25;
+  vertical-align: middle;
+}
+
+.dash-table tbody th {
+  font-weight: 700;
+}
+
+.dash-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.dash-table th:first-child,
+.dash-table td:first-child {
+  padding-left: 0;
+}
+
+.dash-table th:last-child,
+.dash-table td:last-child {
+  padding-right: 0;
+}
+
+.dash-table td.dash-num-bold {
+  font-weight: 700;
+}
+
+/* Tighter vertical sizing on shorter laptop screens */
+@media (max-height: 700px) and (min-width: 801px) {
+  .page:has(.dash-layout) {
+    gap: 8px;
+    padding: 10px 22px;
+  }
+
+  .page:has(.dash-layout) .page-header h1 {
+    font-size: 24px;
+  }
+
+  .dash-range-btn {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+
+  .dash-layout {
+    gap: 8px;
+  }
+
+  .dash-kpi-card {
+    padding: 8px 12px;
+    gap: 1px;
+  }
+
+  .dash-kpi-value {
+    font-size: 21px;
+  }
+
+  .dash-kpi-sub {
+    font-size: 11px;
+  }
+
+  .dash-card {
+    padding: 10px 14px;
+    gap: 6px;
+  }
+
+  .dash-card h2 {
+    font-size: 15.5px;
+  }
+
+  .dash-bar-track {
+    height: 18px;
+  }
+
+  .dash-alerts {
+    gap: 5px;
+  }
+
+  .dash-alert {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .dash-table thead th {
+    padding: 2px 6px 5px;
+    font-size: 11.5px;
+  }
+
+  .dash-table tbody th,
+  .dash-table tbody td {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+}
+
+/* Responsive fallback for mobile/narrow viewports */
+@media (max-width: 960px) {
+  .dash-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .layout:has(.dash-layout),
+  .page:has(.dash-layout) {
+    height: auto;
+    overflow: visible;
+  }
+
+  .dash-layout,
+  .dash-row {
+    overflow: visible;
+  }
+
+  .dash-row {
+    grid-template-columns: 1fr;
+  }
+
+  .dash-card {
+    overflow: visible;
+  }
+}

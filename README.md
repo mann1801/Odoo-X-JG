@@ -5,6 +5,8 @@
 | `backend/` | Our Odoo 20 Community modules, plus a Docker setup to run them |
 | `frontend/` | React app (Vite, JavaScript) |
 | `docs/design/` | Pictures of the screens we are building |
+| `docs/TABLES.md` | How the database tables are connected |
+| `docs/API.md` | The backend APIs, for React |
 
 Everyone must use **Odoo 20 Community**. You can run it with or without Docker. The module code is
 the same either way.
@@ -147,10 +149,11 @@ Each screen has its own file, so we don't edit the same one:
 | Screen | File in `frontend/src/pages/` | Picture in `docs/design/` |
 |---|---|---|
 | Enquiries | `Enquiries.jsx` | `1-enquiries.png` |
+| Bookings | `Bookings.jsx` | - |
 | Appointments | `Appointments.jsx` | `2-appointments.png` |
 | Vet visit | `Visit.jsx` | `3-vet-visit.png` |
 | Boarding | `Boarding.jsx` | `4-boarding.png` |
-| Bills | `Bill.jsx` | `5-bill.png` |
+| Bills | `Bills.jsx` (list), `Bill.jsx` (one bill) | `5-bill.png` |
 | Dashboard | `Dashboard.jsx` | `6-dashboard.png` |
 | Pets and owners | `Pets.jsx` | `pets.png` |
 | Health card | `HealthCard.jsx` | `health-card.png` |
@@ -166,11 +169,19 @@ put them in a CSS file next to it. Tell the team before changing `index.css` or 
 
 ### See it inside Odoo
 Run `npm run build`, then install the module once with `./update.sh pashumitra` in `backend/` (or from
-**Apps** without Docker). Log in to Odoo and open **PashuMitra**, or go to http://localhost:8069/pashumitra.
+**Apps** without Docker). Go to http://localhost:8069/pashumitra and log in with your Odoo user. Each user needs a
+clinic role: a manager sets it in Odoo, in **Settings > Users**. The role also adds the clinic's company to the user.
+Vets and groomers also need their employee linked: **Employees > (the person) > Settings > Related User**.
+
+**Pet parents** have their own screens at the same address. The front desk opens **Pets and owners**, chooses a pet,
+clicks **Give pet parent a login** and shares the link. The parent chooses a password there, and later logs in with
+their phone number. The link starts with the address you opened, so for a parent's phone use the Mac's address, not
+`localhost`.
+
 After later changes, run `npm run build` and refresh. Git ignores the built files.
 
 ### Connect to Odoo
-In development, calls to `/web/...` and `/json/...` are sent to Odoo at `http://localhost:8069`. To use
+In development, calls to `/web/...`, `/json/...` and `/pashumitra/...` are sent to Odoo at `http://localhost:8069`. To use
 the shared server instead, create `frontend/.env.local` with the line below and restart `npm run dev`:
 
 ```

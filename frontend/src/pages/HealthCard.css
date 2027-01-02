@@ -1,0 +1,73 @@
+/* Health card, made for a phone (docs/design/health-card.png) */
+.health {
+  max-width: 560px;
+  min-height: 100vh;
+  margin: 0 auto;
+}
+
+.health-head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 20px;
+  background: var(--green-dark);
+  color: #d5e5df;
+  font-size: 14px;
+}
+
+.health-pet {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.health-pet h1 {
+  color: #fff;
+}
+
+.health-photo {
+  flex: 0 0 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 12px;
+  background: var(--yellow);
+  color: var(--green-dark);
+  font: 700 32px var(--heading);
+  object-fit: cover;
+}
+
+.health-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.health-next {
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--yellow);
+}
+
+.health-next h2 {
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.health-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e3eae7;
+}
+
+@media print {
+  .health-actions {
+    display: none;
+  }
+}

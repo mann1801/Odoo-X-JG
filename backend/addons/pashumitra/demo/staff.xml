@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="staff_asha" model="hr.employee">
+        <field name="name">Dr. Asha Mehta</field>
+        <field name="clinic_role">vet</field>
+    </record>
+    <record id="staff_kabir" model="hr.employee">
+        <field name="name">Dr. Kabir Shah</field>
+        <field name="clinic_role">vet</field>
+    </record>
+    <record id="staff_tara" model="hr.employee">
+        <field name="name">Dr. Tara Iyer</field>
+        <field name="clinic_role">vet</field>
+    </record>
+    <record id="staff_meena" model="hr.employee">
+        <field name="name">Meena</field>
+        <field name="clinic_role">groomer</field>
+        <field name="is_senior" eval="True"/>
+    </record>
+    <record id="staff_ravi" model="hr.employee">
+        <field name="name">Ravi</field>
+        <field name="clinic_role">groomer</field>
+    </record>
+    <record id="staff_sonal" model="hr.employee">
+        <field name="name">Sonal</field>
+        <field name="clinic_role">groomer</field>
+    </record>
+    <record id="staff_imran" model="hr.employee">
+        <field name="name">Imran</field>
+        <field name="clinic_role">groomer</field>
+    </record>
+    <record id="staff_kiran" model="hr.employee">
+        <field name="name">Kiran</field>
+        <field name="clinic_role">caretaker</field>
+    </record>
+</odoo>
