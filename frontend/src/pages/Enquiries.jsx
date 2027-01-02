@@ -1,129 +1,35 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import EnquiryFields from '../components/EnquiryFields.jsx'
+import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
-import useEnquiries from '../context/useEnquiries.js'
+import { emptyEnquiry, SOURCES, STATUSES, toValues } from '../enquiry.js'
+import useAction from '../hooks/useAction.js'
+import useLoad from '../hooks/useLoad.js'
+import { call } from '../odoo.js'
 import './Enquiries.css'
 
-const filters = ['All', 'New', 'Converted', 'Lost']
-const emptyForm = {
-  owner: '',
-  phone: '',
-  pet: '',
-  breed: '',
-  age: '',
-  weight: '',
-  temperament: '',
-  allergies: '',
-  wants: '',
-  source: '',
-  notes: '',
-}
+const filters = { all: 'All', ...STATUSES }
 
 function Enquiries() {
-  const { enquiries, setEnquiries } = useEnquiries()
-  const [activeFilter, setActiveFilter] = useState('All')
-  const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState(emptyForm)
-
-  const counts = useMemo(
-    () =>
-      enquiries.reduce(
-        (result, enquiry) => {
-          result.All += 1
-          result[enquiry.status] += 1
-          return result
-        },
-        { All: 0, New: 0, Converted: 0, Lost: 0 },
-      ),
-    [enquiries],
+  const { data, error, reload } = useLoad(() =>
+    Promise.all([call('crm.lead', 'enquiries'), call('pashu.app', 'options')]),
   )
+  const [enquiries = [], options = []] = data || []
+  const [activeFilter, setActiveFilter] = useState('all')
+  const [form, setForm] = useState(null) // null while the form is closed
+  const saving = useAction()
 
-  const visibleEnquiries =
-    activeFilter === 'All' ? enquiries : enquiries.filter((enquiry) => enquiry.status === activeFilter)
-
-  function openForm() {
-    setForm(emptyForm)
-    setShowForm(true)
-  }
-
-  function closeForm() {
-    setForm(emptyForm)
-    setShowForm(false)
-  }
-
-  function updateForm(event) {
-    const { name, value } = event.target
-    const validatedValue =
-      name === 'owner' || name === 'pet'
-        ? value.replace(/[^A-Za-z ]/g, '').replace(/ {2,}/g, ' ')
-        : name === 'phone'
-          ? value.replace(/\D/g, '').slice(0, 10)
-          : value
-    setForm((current) => ({ ...current, [name]: validatedValue }))
-  }
+  const inFilter = (filter) => enquiries.filter((enquiry) => filter === 'all' || enquiry.status === filter)
 
   function saveEnquiry(event) {
     event.preventDefault()
-    const newEnquiry = {
-      ...form,
-      id: Date.now(),
-      owner: form.owner.trim(),
-      phone: form.phone,
-      pet: form.pet.trim(),
-      status: 'New',
-    }
-    setEnquiries((current) => [...current, newEnquiry])
-    setActiveFilter('All')
-    closeForm()
-  }
-
-  function field(name, label, options) {
-    const required = ['owner', 'phone', 'pet', 'wants', 'source'].includes(name)
-    return (
-      <label className="field" key={name}>
-        <span>
-          {label}
-          {required && (
-            <span className="required-mark" aria-label="required">
-              {' '}*
-            </span>
-          )}
-        </span>
-        {options ? (
-          <select name={name} value={form[name]} onChange={updateForm} required={required}>
-            <option value="">Select {label.toLowerCase()}</option>
-            {options.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <input
-            name={name}
-            type="text"
-            value={form[name]}
-            onChange={updateForm}
-            required={required}
-            pattern={
-              name === 'phone'
-                ? '[0-9]{10}'
-                : name === 'owner' || name === 'pet'
-                  ? '(?=.*[A-Za-z])[A-Za-z ]+'
-                  : undefined
-            }
-            title={
-              name === 'phone'
-                ? 'Enter exactly 10 digits.'
-                : name === 'owner' || name === 'pet'
-                  ? 'Use letters and spaces only.'
-                  : undefined
-            }
-            inputMode={name === 'phone' ? 'numeric' : undefined}
-          />
-        )}
-      </label>
-    )
+    saving.run(async () => {
+      await call('crm.lead', 'save_enquiry', [toValues(form)])
+      setActiveFilter('all')
+      setForm(null)
+      reload()
+    })
   }
 
   return (
@@ -131,107 +37,102 @@ function Enquiries() {
       title="Enquiries"
       subtitle="Calls, walk-ins and WhatsApp messages in one list"
       actions={
-        <button type="button" className="btn enquiries-new-button" onClick={openForm}>
+        <button type="button" className="btn enquiries-new-button" onClick={() => setForm(emptyEnquiry)}>
           New enquiry
         </button>
       }
     >
-      <div className={`enquiries-content${showForm ? ' has-form' : ''}`}>
-        <section className="card enquiry-list-card" aria-label="Enquiry list">
-          <div className="enquiry-filters" role="group" aria-label="Filter enquiries">
-            {filters.map((filter) => (
-              <button
-                type="button"
-                key={filter}
-                className={`enquiry-filter${activeFilter === filter ? ' is-active' : ''}`}
-                aria-pressed={activeFilter === filter}
-                onClick={() => setActiveFilter(filter)}
-              >
-                {filter} ({counts[filter]})
-              </button>
-            ))}
-          </div>
-          <div className="table-scroll enquiry-table-scroll">
-            <table className="enquiry-table">
-              <thead>
-                <tr>
-                  <th scope="col">Owner</th>
-                  <th scope="col">Pet</th>
-                  <th scope="col">Wants</th>
-                  <th scope="col">Source</th>
-                  <th scope="col">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleEnquiries.map((enquiry) => (
-                  <tr key={enquiry.id}>
-                    <td>
-                      <Link
-                        className="owner-link"
-                        to={`/booking-details/${enquiry.id}`}
-                        onClick={() => setShowForm(false)}
-                      >
-                        {enquiry.owner}
-                      </Link>
-                      <span className="owner-phone">{enquiry.phone}</span>
-                    </td>
-                    <td>
-                      <span>{enquiry.pet}</span>
-                      {enquiry.breed && <span className="pet-breed">{enquiry.breed}</span>}
-                    </td>
-                    <td>{enquiry.wants}</td>
-                    <td>{enquiry.source}</td>
-                    <td>
-                      <span className={`enquiry-status status-${enquiry.status.toLowerCase()}`}>
-                        {enquiry.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-                {visibleEnquiries.length === 0 && (
+      <Messages error={error} isReady={Boolean(data)} />
+      {data && (
+        <div className={`enquiries-content${form ? ' has-form' : ''}`}>
+          <section className="card enquiry-list-card" aria-label="Enquiry list">
+            <div className="enquiry-filters" role="group" aria-label="Filter enquiries">
+              {Object.entries(filters).map(([filter, label]) => (
+                <button
+                  type="button"
+                  key={filter}
+                  className={`enquiry-filter${activeFilter === filter ? ' is-active' : ''}`}
+                  aria-pressed={activeFilter === filter}
+                  onClick={() => setActiveFilter(filter)}
+                >
+                  {label} ({inFilter(filter).length})
+                </button>
+              ))}
+            </div>
+            <div className="table-scroll enquiry-table-scroll">
+              <table className="enquiry-table">
+                <thead>
                   <tr>
-                    <td colSpan="5" className="empty-enquiries">
-                      No enquiries in this filter.
-                    </td>
+                    <th scope="col">Owner</th>
+                    <th scope="col">Pet</th>
+                    <th scope="col">Wants</th>
+                    <th scope="col">Source</th>
+                    <th scope="col">Status</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {showForm && (
-          <section className="card enquiry-side-card enquiry-form-card">
-            <h2>New enquiry</h2>
-            <form className="enquiry-form" onSubmit={saveEnquiry}>
-              <div className="enquiry-form-grid">
-                {field('owner', 'Owner name')}
-                {field('phone', 'Phone number')}
-                {field('pet', 'Pet name')}
-                {field('breed', 'Breed')}
-                {field('age', 'Age')}
-                {field('weight', 'Weight')}
-                {field('temperament', 'Temperament')}
-                {field('allergies', 'Allergies')}
-                {field('wants', 'Wants', ['Vet consultation', 'Boarding', 'Full grooming'])}
-                {field('source', 'Source', ['Call', 'Walk-in', 'WhatsApp'])}
-              </div>
-              <label className="field">
-                Notes
-                <textarea name="notes" rows="3" value={form.notes} onChange={updateForm} />
-              </label>
-              <div className="enquiry-form-actions">
-                <button type="submit" className="btn">
-                  Save
-                </button>
-                <button type="button" className="btn-secondary" onClick={closeForm}>
-                  Cancel
-                </button>
-              </div>
-            </form>
+                </thead>
+                <tbody>
+                  {inFilter(activeFilter).map((enquiry) => (
+                    <tr key={enquiry.id}>
+                      <td>
+                        <Link className="owner-link" to={`/booking-details/${enquiry.id}`}>
+                          {enquiry.contact_name || 'No name'}
+                        </Link>
+                        <span className="owner-phone">{enquiry.phone}</span>
+                      </td>
+                      <td>
+                        <span>{enquiry.pet_name || 'Not given'}</span>
+                        {enquiry.pet_breed && <span className="pet-breed">{enquiry.pet_breed}</span>}
+                      </td>
+                      <td>{enquiry.service || 'Not given'}</td>
+                      <td>{SOURCES[enquiry.enquiry_source]}</td>
+                      <td>
+                        <span className={`enquiry-status status-${STATUSES[enquiry.status].toLowerCase()}`}>
+                          {STATUSES[enquiry.status]}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {inFilter(activeFilter).length === 0 && (
+                    <tr>
+                      <td colSpan="5" className="empty-enquiries">
+                        No enquiries in this filter.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </section>
-        )}
-      </div>
+
+          {form && (
+            <section className="card enquiry-side-card enquiry-form-card">
+              <h2>New enquiry</h2>
+              <form className="enquiry-form" onSubmit={saveEnquiry}>
+                <div className="enquiry-form-grid">
+                  <EnquiryFields form={form} onChange={setForm} options={options} />
+                </div>
+                <label className="field">
+                  Notes
+                  <textarea
+                    rows="3"
+                    value={form.notes}
+                    onChange={(event) => setForm({ ...form, notes: event.target.value })}
+                  />
+                </label>
+                <Messages error={saving.error} />
+                <div className="enquiry-form-actions">
+                  <button type="submit" className="btn" disabled={saving.isBusy}>
+                    Save
+                  </button>
+                  <button type="button" className="btn-secondary" onClick={() => setForm(null)}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+        </div>
+      )}
     </Page>
   )
 }

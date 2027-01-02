@@ -1,207 +1,417 @@
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import BillButton from '../components/BillButton.jsx'
+import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import PetSelect from '../components/PetSelect.jsx'
+import useSession from '../context/useSession.js'
+import { addDays, capital, longDay, shortDay, today } from '../format.js'
+import useAction from '../hooks/useAction.js'
+import useLoad from '../hooks/useLoad.js'
+import { call } from '../odoo.js'
 import './Appointments.css'
 
-const TIME_SLOTS = [
-  '9:00',
-  '9:20',
-  '9:40',
-  '10:00',
-  '10:20',
-  '10:40',
-  '11:00',
-  '11:20',
-  '11:40',
-  '12:00',
-  '12:20',
-  '12:40',
-]
+const PIXELS_PER_MINUTE = 2.1 // 20 minutes are 42px high
 
-const HOUR_LABELS = [
-  { row: 1, label: '9:00' },
-  { row: 4, label: '10:00' },
-  { row: 7, label: '11:00' },
-  { row: 10, label: '12:00' },
-]
+// '1:20 PM' as minutes since midnight
+function toMinutes(time) {
+  const [, hour, minute, half] = time.match(/(\d+):(\d+) (AM|PM)/)
+  return (Number(hour) % 12) * 60 + Number(minute) + (half === 'PM' ? 720 : 0)
+}
 
-const STAFF_COLUMNS = [
-  {
-    id: 'asha',
-    name: 'Dr. Asha',
-    role: 'Vet',
-    type: 'vet',
-    bookings: [{ start: 4, span: 1, pet: 'Bruno', detail: 'Room 1', tone: 'vet' }],
-  },
-  {
-    id: 'kabir',
-    name: 'Dr. Kabir',
-    role: 'Vet',
-    type: 'away',
-    status: 'On leave',
-    bookings: [],
-  },
-  {
-    id: 'tara',
-    name: 'Dr. Tara',
-    role: 'Vet',
-    type: 'vet',
-    bookings: [{ start: 4, span: 1, pet: 'Jimmy', detail: 'Room 2', tone: 'vet' }],
-  },
-  {
-    id: 'meena',
-    name: 'Meena',
-    role: 'Senior groomer',
-    type: 'groomer',
-    bookings: [{ start: 10, span: 3, pet: 'Rocky', detail: '12:00 to 1:00', tone: 'groom' }],
-  },
-  {
-    id: 'ravi',
-    name: 'Ravi',
-    role: 'Groomer',
-    type: 'away',
-    status: 'Off sick',
-    bookings: [{ start: 7, span: 3, pet: 'Daisy', detail: '11:00 to 12:00', tone: 'alert' }],
-  },
-  {
-    id: 'sonal',
-    name: 'Sonal',
-    role: 'Groomer',
-    type: 'groomer',
-    bookings: [],
-  },
-  {
-    id: 'imran',
-    name: 'Imran',
-    role: 'Groomer',
-    type: 'groomer',
-    bookings: [],
-  },
-]
-
-function StaffColumn({ staff }) {
-  const occupiedRows = new Set()
-  for (const booking of staff.bookings) {
-    for (let i = 0; i < booking.span; i += 1) {
-      occupiedRows.add(booking.start + i)
-    }
-  }
+function StaffColumn({ person, opens, closes, picked, openId, canPick, onPick, onOpen }) {
+  const place = (from, minutes) => ({
+    top: (from - opens) * PIXELS_PER_MINUTE,
+    height: minutes * PIXELS_PER_MINUTE - 2,
+  })
+  const role = person.is_senior ? 'Senior groomer' : capital(person.role)
 
   return (
     <div className="appt-col">
       <div className="appt-col-head">
-        <strong>{staff.name}</strong>
-        <span>{staff.role}</span>
+        <strong title={person.name}>{person.name.split(' ').slice(0, person.role === 'vet' ? 2 : 1).join(' ')}</strong>
+        <span>{role}</span>
       </div>
-
-      <div className={`appt-track${staff.type === 'away' ? ' appt-track--away' : ''}`}>
-        {staff.status && <div className="appt-away-label">{staff.status}</div>}
-
-        {staff.type === 'vet' &&
-          TIME_SLOTS.map((time, index) => {
-            const row = index + 1
-            if (occupiedRows.has(row)) return null
-            return (
-              <button
-                key={time}
-                type="button"
-                className="appt-slot"
-                style={{ gridRow: row }}
-                tabIndex={-1}
-              >
-                {time}
-              </button>
-            )
-          })}
-
-        {staff.bookings.map((booking) => (
-          <div
-            key={`${staff.id}-${booking.pet}-${booking.start}`}
-            className={`appt-booking appt-booking--${booking.tone}`}
-            style={{ gridRow: `${booking.start} / span ${booking.span}` }}
-          >
-            <strong>{booking.pet}</strong>
-            <span>{booking.detail}</span>
-          </div>
-        ))}
+      <div
+        className={`appt-track${person.on_leave ? ' appt-track--away' : ''}`}
+        style={{ height: (closes - opens) * PIXELS_PER_MINUTE }}
+        title={person.reason || undefined}
+      >
+        {person.on_leave && <div className="appt-away-label">Away</div>}
+        {canPick &&
+          person.slots.map((slot) => (
+            <button
+              key={slot.start}
+              type="button"
+              className={`appt-slot${picked?.start === slot.start && picked.staff_id === person.id ? ' is-picked' : ''}`}
+              style={place(toMinutes(slot.time), 20)}
+              aria-label={`${slot.time}, ${person.name}`}
+              onClick={() => onPick({ ...slot, staff_id: person.id, staff: person.name })}
+            >
+              {slot.time.replace(/ .M/, '')}
+            </button>
+          ))}
+        {person.booked.map((booking) => {
+          const from = toMinutes(booking.time)
+          const tone = person.on_leave ? 'alert' : booking.kind === 'consultation' ? 'vet' : 'groom'
+          return (
+            <button
+              key={booking.id}
+              type="button"
+              className={`appt-booking appt-booking--${tone}${booking.id === openId ? ' is-open' : ''}`}
+              style={place(from, toMinutes(booking.end_time) - from)}
+              onClick={() => onOpen(booking.id)}
+            >
+              <strong>{booking.pet}</strong>
+              <span>{booking.state === 'booked' ? booking.room : capital(booking.state)}</span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )
 }
 
-// Design: docs/design/2-appointments.png (UI only)
+// One booking, and what can be done with it
+function BookingPanel({ booking, can, onChanged, onMove, onClose }) {
+  const action = useAction()
+  const isVisit = booking.kind === 'consultation'
+  const canChange = can('front_desk', 'vet', 'groomer')
+  const isOpen = booking.state === 'booked' || booking.state === 'checked_in'
+
+  const button = (label, method) => (
+    <button
+      type="button"
+      className="btn-secondary"
+      disabled={action.isBusy}
+      onClick={() =>
+        action.run(async () => {
+          await call('pashu.appointment', method, [[booking.id]])
+          onChanged(method === 'action_cancel' || method === 'action_no_show')
+        })
+      }
+    >
+      {label}
+    </button>
+  )
+
+  return (
+    <>
+      <h2>{booking.pet}</h2>
+      <p className="appt-note">
+        {booking.service}, {booking.time} to {booking.end_time}
+        <br />
+        {booking.room}
+        <br />
+        {booking.owner}, {booking.phone}
+      </p>
+      <div>
+        <span className={`chip ${booking.state === 'completed' ? 'ok' : 'warn'}`}>{capital(booking.state)}</span>{' '}
+        {booking.is_emergency && <span className="chip bad">Emergency</span>}
+      </div>
+      <Messages error={action.error} />
+      <div className="appt-actions">
+        {isVisit && can('vet', 'front_desk') && (
+          <Link className="btn" to={`/visit/${booking.id}`}>
+            Vet visit
+          </Link>
+        )}
+        {canChange && booking.state === 'booked' && button('Check in', 'action_check_in')}
+        {canChange && isOpen && !isVisit && button('Mark as done', 'action_complete')}
+        {can('front_desk') && booking.state !== 'booked' && (
+          <BillButton billId={booking.bill_id} appointment_ids={[booking.id]} />
+        )}
+        {can('front_desk', 'vet') && booking.state === 'booked' && (
+          <button type="button" className="btn-secondary" onClick={onMove}>
+            Change the time
+          </button>
+        )}
+        {canChange && booking.state === 'booked' && button('Did not come', 'action_no_show')}
+        {canChange && isOpen && button('Cancel booking', 'action_cancel')}
+        <button type="button" className="btn-secondary" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </>
+  )
+}
+
+// Bookings with someone who is on leave
+function LeaveConflicts({ conflicts, onMoved, onOpen }) {
+  const action = useAction()
+  return conflicts.map((conflict) => (
+    <div key={conflict.id} className="appt-conflict">
+      <h2>Needs someone new</h2>
+      <p className="appt-alert-text">
+        {conflict.staff} is away. {conflict.pet}&apos;s {conflict.service.toLowerCase()} on {shortDay(conflict.day)} at{' '}
+        {conflict.time} has to move.
+      </p>
+      <Messages error={action.error} />
+      <div className="appt-actions">
+        {conflict.can_move_to.map((person) => (
+          <button
+            key={person.id}
+            type="button"
+            className="btn-secondary"
+            disabled={action.isBusy}
+            onClick={() =>
+              action.run(async () => {
+                await call('pashu.appointment', 'write', [[conflict.id], { staff_id: person.id }])
+                onMoved()
+              })
+            }
+          >
+            Move {conflict.pet} to {person.name}
+          </button>
+        ))}
+        <button type="button" className="btn-secondary" onClick={() => onOpen(conflict)}>
+          {conflict.can_move_to.length ? 'Show it' : 'Nobody is free then. Show it'}
+        </button>
+      </div>
+    </div>
+  ))
+}
+
+// Design: docs/design/2-appointments.png
 function Appointments() {
+  const { can } = useSession()
+  const [params, setParams] = useSearchParams()
+  const day = params.get('day') || today()
+  const openId = Number(params.get('open')) || null
+  const petId = Number(params.get('pet')) || null
+  const canBook = can('front_desk', 'vet')
+
+  const options = useLoad(() => call('pashu.app', 'options'))
+  const services = (options.data || []).filter((product) => ['consultation', 'grooming'].includes(product.type))
+  const [pickedService, setPickedService] = useState(null)
+  const [moving, setMoving] = useState(null) // the booking that gets a new time
+  const serviceId = moving?.service_id || pickedService || services.find((s) => s.type === 'consultation')?.id
+  const forPet = moving?.pet_id || petId
+
+  const schedule = useLoad(
+    () => serviceId && call('pashu.appointment', 'free_slots', [serviceId, day, forPet || false]),
+    `${serviceId} ${day} ${forPet}`,
+    { keep: true },
+  )
+  const conflicts = useLoad(() => (canBook ? call('pashu.appointment', 'leave_conflicts') : []))
+  const [slot, setSlot] = useState(null)
+  const [reason, setReason] = useState('')
+  const [notice, setNotice] = useState('')
+  const booking = useAction()
+
+  const data = schedule.data
+  const opened = data?.staff.flatMap((person) => person.booked).find((item) => item.id === openId)
+
+  // Changes the address, so a schedule can be reloaded or opened from another screen
+  function show(change) {
+    const next = { day, open: openId, pet: petId, ...change }
+    setParams(Object.fromEntries(Object.entries(next).filter(([, value]) => value)), { replace: true })
+    setSlot(null)
+    setNotice('')
+    booking.setError('')
+  }
+
+  function refresh() {
+    schedule.reload()
+    conflicts.reload()
+  }
+
+  const book = () =>
+    booking.run(async () => {
+      const time = { start: slot.start, staff_id: slot.staff_id, room_id: slot.room_id }
+      let id = moving?.id
+      if (moving) await call('pashu.appointment', 'write', [[id], time])
+      else {
+        const values = { ...time, pet_id: petId, service_id: serviceId, reason: reason.trim() || false }
+        id = (await call('pashu.appointment', 'create', [[values]]))[0]
+      }
+      const message = `${moving ? 'Moved to' : 'Booked for'} ${slot.time} with ${slot.staff}.`
+      setMoving(null)
+      setReason('')
+      show({ open: id, pet: null })
+      setNotice(message)
+      refresh()
+    })
+
+  // Why some people have no free times for this pet, such as "Only a senior groomer can take Rocky"
+  const reasons = forPet
+    ? [...new Set(data?.staff.filter((person) => person.role === data.staff.find((p) => !p.reason)?.role).map((p) => p.reason))]
+    : []
+
+  // Starts at the opened booking, or at the first free time
+  function scrollToStart(node) {
+    if (!node || node.dataset.day === day) return
+    node.dataset.day = day
+    const start = node.querySelector('.is-open') || node.querySelector('.appt-slot')
+    if (start) node.scrollTop = start.offsetTop - 40
+  }
+
+  const opens = data ? toMinutes(data.opens) : 0
+  const closes = data ? toMinutes(data.closes) : 0
+  const hours = []
+  for (let minutes = opens; minutes < closes; minutes += 60) hours.push(minutes)
+
   return (
     <Page
       title="Appointments"
-      subtitle="Sunday 3 January 2027, open 9 AM to 8 PM. Showing the morning."
+      subtitle={`${longDay(day)}${data ? `, open ${data.opens} to ${data.closes}` : ''}`}
       actions={
-        <button type="button" className="btn-secondary appt-header-btn" tabIndex={-1}>
-          Back to enquiries
-        </button>
+        <>
+          <button type="button" className="btn-secondary" onClick={() => show({ day: addDays(day, -1), open: null })}>
+            Day before
+          </button>
+          <input
+            type="date"
+            className="appt-day"
+            aria-label="Day"
+            value={day}
+            onChange={(event) => event.target.value && show({ day: event.target.value, open: null })}
+          />
+          <button type="button" className="btn-secondary" onClick={() => show({ day: addDays(day, 1), open: null })}>
+            Next day
+          </button>
+        </>
       }
     >
-      <div className="appt-layout">
-        <section className="card appt-schedule-card" aria-label="Morning appointment schedule">
-          <div className="appt-grid-scroll">
-            <div className="appt-grid">
-              <div className="appt-time-axis" aria-hidden="true">
-                {HOUR_LABELS.map((item) => (
-                  <span key={item.label} className="appt-time-label" style={{ gridRow: item.row }}>
-                    {item.label}
-                  </span>
+      <Messages error={options.error || schedule.error} isReady={Boolean(data)} />
+      {data && (
+        <div className="appt-layout">
+          <section className="card appt-schedule-card" aria-label="Schedule" aria-busy={schedule.isLoading}>
+            <div className="appt-grid-scroll" ref={scrollToStart}>
+              <div
+                className="appt-grid"
+                style={{ gridTemplateColumns: `42px repeat(${data.staff.length}, minmax(84px, 1fr))` }}
+              >
+                <div className="appt-time-axis" aria-hidden="true">
+                  {hours.map((minutes) => (
+                    <span
+                      key={minutes}
+                      className="appt-time-label"
+                      style={{ top: (minutes - opens) * PIXELS_PER_MINUTE }}
+                    >
+                      {((minutes / 60 + 11) % 12) + 1}:00
+                    </span>
+                  ))}
+                </div>
+                {data.staff.map((person) => (
+                  <StaffColumn
+                    key={person.id}
+                    person={person}
+                    opens={opens}
+                    closes={closes}
+                    picked={slot}
+                    openId={openId}
+                    canPick={canBook && !schedule.isLoading}
+                    onOpen={(id) => {
+                      setMoving(null)
+                      show({ open: id })
+                    }}
+                    onPick={(picked) => {
+                      if (openId && !moving) show({ open: null })
+                      setNotice('')
+                      setSlot(picked)
+                    }}
+                  />
                 ))}
               </div>
-
-              {STAFF_COLUMNS.map((staff) => (
-                <StaffColumn key={staff.id} staff={staff} />
-              ))}
             </div>
-          </div>
-        </section>
+          </section>
 
-        <aside className="card appt-side-card" aria-label="Book a visit">
-          <h2>Book a visit</h2>
-
-          <label className="field">
-            Pet
-            <select
-              className="appt-static-select"
-              defaultValue="chiku"
-              tabIndex={-1}
-              aria-readonly="true"
-            >
-              <option value="chiku">Chiku, Yash Solanki</option>
-            </select>
-          </label>
-
-          <label className="field">
-            Service
-            <select
-              className="appt-static-select"
-              defaultValue="consult"
-              tabIndex={-1}
-              aria-readonly="true"
-            >
-              <option value="consult">Vet consultation, 20 min</option>
-            </select>
-          </label>
-
-          <p className="appt-note">
-            Pick a free time in the schedule. The room is chosen for you.
-          </p>
-
-          <hr className="appt-divider" />
-
-          <h2>Needs a new groomer</h2>
-
-          <p className="appt-alert-text">
-            Ravi is off sick. Daisy&apos;s 11:00 grooming has to move.
-          </p>
-
-          <button type="button" className="btn-secondary appt-action-btn" tabIndex={-1}>
-            Move Daisy to Sonal
-          </button>
-        </aside>
-      </div>
+          <aside className="card appt-side-card" aria-label="Booking">
+            {notice && (
+              <div className="notice ok" role="status">
+                {notice}
+              </div>
+            )}
+            {opened && !moving && (
+              <BookingPanel
+                key={opened.id}
+                booking={opened}
+                can={can}
+                onMove={() => {
+                  setMoving(opened)
+                  setSlot(null)
+                  setNotice('')
+                }}
+                onClose={() => show({ open: null })}
+                onChanged={(isGone) => {
+                  if (isGone) show({ open: null })
+                  refresh()
+                }}
+              />
+            )}
+            {canBook && (!opened || moving) && (
+              <>
+                <h2>{moving ? `Change ${moving.pet}'s time` : 'Book a visit'}</h2>
+                {!moving && (
+                  <>
+                    <PetSelect value={petId} onChange={(pet) => show({ pet: pet?.id, open: null })} />
+                    <label className="field">
+                      Service
+                      <select
+                        value={serviceId || ''}
+                        onChange={(event) => {
+                          setPickedService(Number(event.target.value))
+                          setSlot(null)
+                        }}
+                      >
+                        {services.map((service) => (
+                          <option key={service.id} value={service.id}>
+                            {service.name}, {service.minutes} min
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                )}
+                {!slot && (
+                  <p className="appt-note">Pick a free time in the schedule. The room is chosen for you.</p>
+                )}
+                {reasons.filter(Boolean).map((text) => (
+                  <p key={text} className="appt-note">
+                    {text}.
+                  </p>
+                ))}
+                {slot && (
+                  <div className="notice ok">
+                    <strong>{slot.time}</strong> with {slot.staff}
+                    <br />
+                    {shortDay(day)}, {slot.room}
+                  </div>
+                )}
+                {slot && !moving && (
+                  <label className="field">
+                    Reason
+                    <input type="text" value={reason} onChange={(event) => setReason(event.target.value)} />
+                  </label>
+                )}
+                <Messages error={booking.error} />
+                {slot && (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={booking.isBusy || (!moving && !petId)}
+                    onClick={book}
+                  >
+                    {moving ? 'Move it here' : petId ? 'Book it' : 'Choose a pet first'}
+                  </button>
+                )}
+                {moving && (
+                  <button type="button" className="btn-secondary" onClick={() => setMoving(null)}>
+                    Keep the old time
+                  </button>
+                )}
+              </>
+            )}
+            {!canBook && !opened && <p className="appt-note">Choose a booking to see it.</p>}
+            <LeaveConflicts
+              conflicts={conflicts.data || []}
+              onMoved={refresh}
+              onOpen={(conflict) => show({ day: conflict.day, open: conflict.id })}
+            />
+          </aside>
+        </div>
+      )}
     </Page>
   )
 }

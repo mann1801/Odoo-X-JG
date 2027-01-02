@@ -1,477 +1,397 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import BillButton from '../components/BillButton.jsx'
+import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import useSession from '../context/useSession.js'
+import { capital, longDay, shortDay, weekDay } from '../format.js'
+import useAction from '../hooks/useAction.js'
+import useLoad from '../hooks/useLoad.js'
+import { call } from '../odoo.js'
 import './Visit.css'
 
-const EAR_DROPS_ITEM = {
-  id: 'ear-drops',
-  name: 'Ear Drops',
-  dose: '2 drops each ear, twice daily for 7 days',
-  qty: 1,
-  stock: 24,
+function PatientCard({ card, reason }) {
+  const weights = card.visits.filter((visit) => visit.weight_kg).slice(0, 4).reverse()
+  const heaviest = Math.max(...weights.map((visit) => visit.weight_kg), 1)
+  return (
+    <section className="card visit-card" aria-label="Patient summary">
+      <div className="visit-pet-header">
+        <h2>{card.name}</h2>
+        <p className="muted">
+          {[card.breed || capital(card.species), card.age, card.weight_kg && `${card.weight_kg} kg`, card.owner.name]
+            .filter(Boolean)
+            .join(', ')}
+        </p>
+      </div>
+
+      <div className={`visit-allergy-box${card.allergies ? ' notice bad' : ''}`}>
+        <strong>Allergies:</strong> {card.allergies || 'None known'}. {capital(card.temperament)} temperament.
+      </div>
+      {reason && (
+        <p className="visit-history-text">
+          <strong>Came for:</strong> {reason}
+        </p>
+      )}
+
+      {weights.length > 0 && (
+        <div className="visit-section">
+          <h3 className="visit-section-title">Weight</h3>
+          <div className="visit-weight-chart" role="img" aria-label={`Weight history for ${card.name}`}>
+            {weights.map((visit) => (
+              <div className="visit-weight-bar-group" key={visit.id}>
+                <span className="visit-weight-value">{visit.weight_kg}</span>
+                <div
+                  className="visit-weight-bar"
+                  style={{ height: Math.max(24, Math.round((visit.weight_kg / heaviest) * 70)) }}
+                />
+                <span className="visit-weight-label">{shortDay(visit.day)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="visit-section">
+        <h3 className="visit-section-title">Past visits and prescriptions</h3>
+        {card.visits.length === 0 && <p className="visit-history-text">No visits yet.</p>}
+        {card.visits.map((visit) => (
+          <p className="visit-history-text" key={visit.id}>
+            <strong>{shortDay(visit.day)}:</strong> {visit.diagnosis || 'No diagnosis'}
+            {visit.medicines.map((medicine) => `. ${medicine.name}, ${medicine.dosage}`).join('')}
+          </p>
+        ))}
+      </div>
+
+      <div className="visit-section">
+        <h3 className="visit-section-title">Vaccines</h3>
+        {card.vaccines.length === 0 && <p className="visit-history-text">None given here yet.</p>}
+        {card.vaccines.map((vaccine) => (
+          <p className="visit-history-text" key={vaccine.id}>
+            <strong>{vaccine.vaccine}</strong>, {vaccine.dose.toLowerCase()}, {shortDay(vaccine.given_on)}
+            {vaccine.status === 'overdue' && <span className="chip bad">Next one is overdue</span>}
+          </p>
+        ))}
+      </div>
+    </section>
+  )
 }
 
-const VACCINE_DETAILS = {
-  '7-in-1': {
-    dose: 'Dose 1 of 3.',
-    next: 'Next due 24 Jan 2027, set automatically.',
-  },
-  Rabies: {
-    dose: 'Dose 1 of 1.',
-    next: 'Booster due 3 Jan 2028, set automatically.',
-  },
-  DHPPiL: {
-    dose: 'Dose 2 of 3.',
-    next: 'Next due 24 Jan 2027, set automatically.',
-  },
-  None: null,
-}
+// Keeps the vet's notes until they are saved
+function Notes({ screen, onSaved }) {
+  const { can } = useSession()
+  const { appointment, visit, medicines, vaccines } = screen
+  const [isEditing, setEditing] = useState(!visit && screen.can_write)
+  const [notes, setNotes] = useState({
+    symptoms: visit?.symptoms || '',
+    diagnosis: visit?.diagnosis || '',
+    notes: visit?.notes || '',
+    weight_kg: visit?.weight_kg || '',
+    medicines: visit?.medicines || [],
+    vaccine_ids: visit?.vaccine_ids || [],
+  })
+  const saving = useAction()
 
-const ALLOWED_VACCINES = Object.keys(VACCINE_DETAILS)
-const WEIGHT_PATTERN = /^\d+(\.\d{1,2})?$/
-const SYMPTOMS_PATTERN = /^[a-zA-Z\s,.\-'/()]+$/
+  const update = (change) => setNotes((current) => ({ ...current, ...change }))
+  const text = (name) => ({
+    value: notes[name],
+    disabled: !isEditing,
+    onChange: (event) => update({ [name]: event.target.value }),
+  })
+  const changeMedicine = (productId, change) =>
+    update({
+      medicines: notes.medicines.map((line) => (line.product_id === productId ? { ...line, ...change } : line)),
+    })
 
-const INITIAL_VISITS = [
-  {
-    id: 'bruno',
-    slotLabel: '10:00 Bruno',
-    petName: 'Bruno',
-    petMeta: 'Labrador dog, 3 years, friendly. Owner: Priya Patel',
-    allergies: 'penicillin',
-    weights: [
-      { label: '14 Oct', value: 27.6 },
-      { label: '22 Nov', value: 28.4 },
-    ],
-    history: 'Visited 22 Nov for ear irritation. Completed 7-day Ear Drops course.',
-    symptoms: 'Mild scratching near left ear',
-    weightKg: '28.5',
-    diagnosis: 'Mild ear redness, otherwise healthy. Recheck in 14 days.',
-    medicines: [
-      {
-        id: 'deworming-bruno',
-        name: 'Deworming Tablet',
-        dose: '1 tablet today',
-        qty: 1,
-        stock: 130,
-      },
-    ],
-    vaccine: 'None',
-    completed: false,
-  },
-  {
-    id: 'chiku',
-    slotLabel: '10:20 Chiku',
-    petName: 'Chiku',
-    petMeta: 'Indie dog, 2 months, calm. Owner: Yash Solanki',
-    allergies: 'none known',
-    weights: [{ label: '2 Jan', value: 3.2 }],
-    history: 'First visit. Details came from the enquiry on 2 January.',
-    symptoms: 'None, first check-up',
-    weightKg: '3.5',
-    diagnosis: 'Healthy puppy. Start vaccination course.',
-    medicines: [
-      {
-        id: 'deworming-chiku',
-        name: 'Deworming Tablet',
-        dose: '1 tablet today, 1 in 14 days',
-        qty: 2,
-        stock: 130,
-      },
-    ],
-    vaccine: '7-in-1',
-    completed: false,
-  },
-]
-
-function validateVisit(visit) {
-  const errors = {}
-
-  const symptoms = visit.symptoms.trim()
-  if (!symptoms) {
-    errors.symptoms = "Enter symptoms (or 'None' for a check-up)."
-  } else if (symptoms.length < 3) {
-    errors.symptoms = 'Enter at least 3 characters.'
-  } else if (symptoms.length > 120) {
-    errors.symptoms = 'Keep symptoms under 120 characters.'
-  } else if (/\d/.test(symptoms)) {
-    errors.symptoms = 'Numbers are not allowed.'
-  } else if (!SYMPTOMS_PATTERN.test(symptoms)) {
-    errors.symptoms = 'Enter text only.'
-  }
-
-  const weightText = visit.weightKg.trim()
-  if (!weightText) {
-    errors.weightKg = 'Enter weight in kg.'
-  } else if (!WEIGHT_PATTERN.test(weightText)) {
-    errors.weightKg = 'Use a valid number (max 2 decimals).'
-  } else {
-    const num = Number(weightText)
-    if (num < 0.1 || num > 120) {
-      errors.weightKg = 'Weight must be between 0.1 and 120 kg.'
-    }
-  }
-
-  const diagnosis = visit.diagnosis.trim()
-  if (!diagnosis) {
-    errors.diagnosis = 'Enter a diagnosis before completing.'
-  } else if (diagnosis.length < 5) {
-    errors.diagnosis = 'Diagnosis must be at least 5 characters.'
-  } else if (diagnosis.length > 500) {
-    errors.diagnosis = 'Keep diagnosis under 500 characters.'
-  }
-
-  if (!ALLOWED_VACCINES.includes(visit.vaccine)) {
-    errors.vaccine = 'Select a valid vaccine option.'
-  }
-
-  const stockIssue = visit.medicines.find((med) => med.qty < 1 || med.qty > med.stock)
-  if (stockIssue) {
-    errors.medicines = `${stockIssue.name} quantity exceeds available stock (${stockIssue.stock}).`
-  }
-
-  return errors
-}
-
-// Design: docs/design/3-vet-visit.png
-function Visit() {
-  const [visits, setVisits] = useState(INITIAL_VISITS)
-  const [activeId, setActiveId] = useState('chiku')
-  const [touchedByVisit, setTouchedByVisit] = useState({})
-  const [submittedByVisit, setSubmittedByVisit] = useState({})
-
-  const symptomsRef = useRef(null)
-  const weightRef = useRef(null)
-  const diagnosisRef = useRef(null)
-  const vaccineRef = useRef(null)
-
-  const visit = visits.find((v) => v.id === activeId) || visits[0]
-  const touched = touchedByVisit[visit.id] || {}
-  const submitted = Boolean(submittedByVisit[visit.id])
-  const errors = validateVisit(visit)
-
-  const showError = (field) => Boolean((touched[field] || submitted) && errors[field])
-
-  const updateVisit = (patch) => {
-    setVisits((prev) => prev.map((item) => (item.id === visit.id ? { ...item, ...patch } : item)))
-  }
-
-  const markTouched = (field) => {
-    setTouchedByVisit((prev) => ({
-      ...prev,
-      [visit.id]: { ...prev[visit.id], [field]: true },
-    }))
-  }
-
-  const hasEarDrops = visit.medicines.some((med) => med.id === EAR_DROPS_ITEM.id)
-
-  const handleAddEarDrops = () => {
-    if (hasEarDrops || visit.completed) return
-    updateVisit({ medicines: [...visit.medicines, EAR_DROPS_ITEM] })
-  }
-
-  const handleRemoveMedicine = (medId) => {
-    if (visit.completed) return
-    updateVisit({ medicines: visit.medicines.filter((med) => med.id !== medId) })
-  }
-
-  const handleSubmit = (e) => {
-    e.preventDefault()
-
-    if (visit.completed) {
-      updateVisit({ completed: false })
-      setSubmittedByVisit((prev) => ({ ...prev, [visit.id]: false }))
-      return
-    }
-
-    setSubmittedByVisit((prev) => ({ ...prev, [visit.id]: true }))
-
-    if (Object.keys(errors).length > 0) {
-      const refMap = {
-        symptoms: symptomsRef,
-        weightKg: weightRef,
-        diagnosis: diagnosisRef,
-        vaccine: vaccineRef,
+  function save(event) {
+    event.preventDefault()
+    saving.run(async () => {
+      const values = {
+        ...notes,
+        weight_kg: Number(notes.weight_kg),
+        medicines: notes.medicines.map((line) => ({ ...line, quantity: Number(line.quantity) })),
       }
-      const firstInvalid = ['symptoms', 'weightKg', 'diagnosis', 'vaccine'].find(
-        (key) => errors[key],
-      )
-      if (firstInvalid && refMap[firstInvalid].current) {
-        refMap[firstInvalid].current.focus()
-      }
-      return
-    }
-
-    const parsedWeight = Number(visit.weightKg.trim())
-    const nextWeights = visit.weights.some((w) => w.label === '3 Jan')
-      ? visit.weights.map((w) => (w.label === '3 Jan' ? { ...w, value: parsedWeight } : w))
-      : [...visit.weights, { label: '3 Jan', value: parsedWeight }]
-
-    updateVisit({
-      symptoms: visit.symptoms.trim(),
-      weightKg: String(parsedWeight),
-      diagnosis: visit.diagnosis.trim(),
-      weights: nextWeights,
-      completed: true,
+      const saved = await call('pashu.visit', 'save_visit', [appointment.id, values])
+      setEditing(false)
+      onSaved(saved)
     })
   }
 
-  const maxWeight = Math.max(...visit.weights.map((w) => w.value), 1)
-  const vaccineInfo = VACCINE_DETAILS[visit.vaccine]
-  const hasVisibleErrors = submitted && Object.keys(errors).length > 0
-
   return (
-    <Page
-      title="Vet visit"
-      subtitle="Dr. Asha Mehta, Sunday 3 January"
-      actions={visits.map((slot) => (
-        <button
-          key={slot.id}
-          type="button"
-          className={`visit-slot-btn${slot.id === visit.id ? ' active' : ''}`}
-          aria-pressed={slot.id === visit.id}
-          onClick={() => setActiveId(slot.id)}
-        >
-          {slot.slotLabel}
-        </button>
-      ))}
-    >
-      <div className="visit-columns">
-        <section className="card visit-card" aria-label="Patient summary">
-          <div className="visit-pet-header">
-            <h2>{visit.petName}</h2>
-            <p className="muted">{visit.petMeta}</p>
-          </div>
+    <section className="card visit-card visit-card--notes" aria-label="Today's notes">
+      <h2 className="visit-notes-title">
+        {appointment.time}, {appointment.vet}
+      </h2>
 
-          <div className="visit-allergy-box">
-            <strong>Allergies:</strong> {visit.allergies}
-          </div>
+      <form className="visit-form" onSubmit={save}>
+        <div className="visit-row-two">
+          <label className="field visit-field">
+            <span>
+              Symptoms <span className="visit-required-star">*</span>
+            </span>
+            <input type="text" required maxLength={200} placeholder="None, for a check-up" {...text('symptoms')} />
+          </label>
+          <label className="field visit-field">
+            <span>
+              Weight (kg) <span className="visit-required-star">*</span>
+            </span>
+            <input type="number" required min="0.1" max="120" step="any" {...text('weight_kg')} />
+          </label>
+        </div>
 
-          <div className="visit-section">
-            <h3 className="visit-section-title">Weight</h3>
-            <div
-              className="visit-weight-chart"
-              role="img"
-              aria-label={`Weight history for ${visit.petName}`}
-            >
-              {visit.weights.map((entry) => {
-                const barHeight =
-                  visit.weights.length === 1
-                    ? 34
-                    : Math.max(24, Math.round((entry.value / maxWeight) * 70))
-                return (
-                  <div className="visit-weight-bar-group" key={entry.label}>
-                    <span className="visit-weight-value">{entry.value}</span>
-                    <div className="visit-weight-bar" style={{ height: `${barHeight}px` }} />
-                    <span className="visit-weight-label">{entry.label}</span>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+        <label className="field visit-field">
+          <span>
+            Diagnosis <span className="visit-required-star">*</span>
+          </span>
+          <textarea required maxLength={500} {...text('diagnosis')} />
+        </label>
 
-          <div className="visit-section">
-            <h3 className="visit-section-title">Past visits and prescriptions</h3>
-            <p className="visit-history-text">{visit.history}</p>
-          </div>
-        </section>
-
-        <section className="card visit-card visit-card--notes" aria-label="Today's notes">
-          <h2 className="visit-notes-title">Today&apos;s notes</h2>
-
-          <form className="visit-form" onSubmit={handleSubmit} noValidate>
-            <div className="visit-row-two">
-              <label
-                className={`field visit-field${showError('symptoms') ? ' has-error' : ''}`}
-              >
-                <span>
-                  Symptoms <span className="visit-required-star" aria-hidden="true">*</span>
-                </span>
-                <input
-                  ref={symptomsRef}
-                  type="text"
-                  maxLength={120}
-                  disabled={visit.completed}
-                  aria-required="true"
-                  aria-invalid={showError('symptoms')}
-                  aria-describedby={showError('symptoms') ? 'visit-symptoms-error' : undefined}
-                  value={visit.symptoms}
-                  onBlur={() => markTouched('symptoms')}
-                  onChange={(e) => {
-                    const value = e.target.value
-                    updateVisit({ symptoms: value })
-                    if (/\d/.test(value)) {
-                      markTouched('symptoms')
-                    }
-                  }}
-                />
-                {showError('symptoms') && (
-                  <span id="visit-symptoms-error" className="visit-field-error" role="alert">
-                    {errors.symptoms}
-                  </span>
-                )}
-              </label>
-
-              <label
-                className={`field visit-field${showError('weightKg') ? ' has-error' : ''}`}
-              >
-                <span>
-                  Weight (kg) <span className="visit-required-star" aria-hidden="true">*</span>
-                </span>
-                <input
-                  ref={weightRef}
-                  type="text"
-                  inputMode="decimal"
-                  disabled={visit.completed}
-                  aria-required="true"
-                  aria-invalid={showError('weightKg')}
-                  aria-describedby={showError('weightKg') ? 'visit-weight-error' : undefined}
-                  value={visit.weightKg}
-                  onBlur={() => markTouched('weightKg')}
-                  onChange={(e) => updateVisit({ weightKg: e.target.value })}
-                />
-                {showError('weightKg') && (
-                  <span id="visit-weight-error" className="visit-field-error" role="alert">
-                    {errors.weightKg}
-                  </span>
-                )}
-              </label>
-            </div>
-
-            <label className={`field visit-field${showError('diagnosis') ? ' has-error' : ''}`}>
-              <span>
-                Diagnosis <span className="visit-required-star" aria-hidden="true">*</span>
-              </span>
-              <textarea
-                ref={diagnosisRef}
-                maxLength={500}
-                disabled={visit.completed}
-                aria-required="true"
-                aria-invalid={showError('diagnosis')}
-                aria-describedby={showError('diagnosis') ? 'visit-diagnosis-error' : undefined}
-                value={visit.diagnosis}
-                onBlur={() => markTouched('diagnosis')}
-                onChange={(e) => updateVisit({ diagnosis: e.target.value })}
-              />
-              {showError('diagnosis') && (
-                <span id="visit-diagnosis-error" className="visit-field-error" role="alert">
-                  {errors.diagnosis}
-                </span>
-              )}
-            </label>
-
-            <div className="visit-section">
-              <h3 className="visit-section-title">Medicines</h3>
-              <div className="table-scroll">
-                <table className="visit-meds-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Medicine</th>
-                      <th scope="col">Dose</th>
-                      <th scope="col">Qty</th>
-                      <th scope="col">In stock</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visit.medicines.map((med) => (
-                      <tr key={med.id}>
+        <div className="visit-section">
+          <h3 className="visit-section-title">Medicines</h3>
+          {notes.medicines.length > 0 && (
+            <div className="table-scroll">
+              <table className="visit-meds-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Medicine</th>
+                    <th scope="col">Dose</th>
+                    <th scope="col">Qty</th>
+                    <th scope="col">In stock</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {notes.medicines.map((line) => {
+                    const medicine = medicines.find((item) => item.id === line.product_id)
+                    return (
+                      <tr key={line.product_id}>
                         <th scope="row" className="visit-med-name">
-                          {med.name}
-                          {med.id === EAR_DROPS_ITEM.id && (
+                          {medicine?.name}
+                          {isEditing && (
                             <button
                               type="button"
                               className="visit-med-remove"
-                              disabled={visit.completed}
-                              onClick={() => handleRemoveMedicine(med.id)}
+                              onClick={() =>
+                                update({ medicines: notes.medicines.filter((item) => item !== line) })
+                              }
                             >
                               Remove
                             </button>
                           )}
                         </th>
-                        <td>{med.dose}</td>
-                        <td className="visit-med-qty">{med.qty}</td>
-                        <td className="visit-med-stock">{med.stock}</td>
+                        <td className="visit-field">
+                          <input
+                            type="text"
+                            required
+                            aria-label={`Dose of ${medicine?.name}`}
+                            placeholder="1 tablet twice a day"
+                            value={line.dosage || ''}
+                            disabled={!isEditing}
+                            onChange={(event) => changeMedicine(line.product_id, { dosage: event.target.value })}
+                          />
+                        </td>
+                        <td className="visit-field visit-med-qty">
+                          <input
+                            type="number"
+                            required
+                            min="1"
+                            max={isEditing ? medicine?.left : undefined}
+                            step="1"
+                            aria-label={`Quantity of ${medicine?.name}`}
+                            value={line.quantity}
+                            disabled={!isEditing}
+                            onChange={(event) => changeMedicine(line.product_id, { quantity: event.target.value })}
+                          />
+                        </td>
+                        <td className="visit-med-stock">{medicine?.left}</td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {submitted && errors.medicines && (
-                <span className="visit-field-error" role="alert">
-                  {errors.medicines}
-                </span>
-              )}
-
-              {!hasEarDrops && (
-                <button
-                  type="button"
-                  className="btn-secondary visit-left-btn"
-                  disabled={visit.completed}
-                  onClick={handleAddEarDrops}
-                >
-                  Add Ear Drops
-                </button>
-              )}
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
-
-            <div className="visit-section">
-              <h3 className="visit-section-title">Vaccine given today</h3>
-              <div className="visit-vaccine-row">
-                <label className={`field visit-field${showError('vaccine') ? ' has-error' : ''}`}>
-                  Vaccine
-                  <select
-                    ref={vaccineRef}
-                    disabled={visit.completed}
-                    aria-invalid={showError('vaccine')}
-                    aria-describedby={showError('vaccine') ? 'visit-vaccine-error' : undefined}
-                    value={visit.vaccine}
-                    onBlur={() => markTouched('vaccine')}
-                    onChange={(e) => updateVisit({ vaccine: e.target.value })}
-                  >
-                    {ALLOWED_VACCINES.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                  {showError('vaccine') && (
-                    <span id="visit-vaccine-error" className="visit-field-error" role="alert">
-                      {errors.vaccine}
-                    </span>
-                  )}
-                </label>
-
-                {vaccineInfo && (
-                  <div className="notice ok visit-vaccine-notice" role="status">
-                    <strong>{vaccineInfo.dose}</strong> {vaccineInfo.next}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="visit-footer">
-              <button
-                type="submit"
-                className={`${visit.completed ? 'btn-secondary' : 'btn'} visit-submit-btn`}
+          )}
+          {isEditing && (
+            <label className="field visit-field visit-add">
+              Add a medicine
+              <select
+                value=""
+                onChange={(event) =>
+                  update({
+                    medicines: [
+                      ...notes.medicines,
+                      { product_id: Number(event.target.value), dosage: '', quantity: 1 },
+                    ],
+                  })
+                }
               >
-                {visit.completed ? 'Reopen visit' : 'Complete visit'}
-              </button>
+                <option value="">Choose</option>
+                {medicines
+                  .filter((medicine) => !notes.medicines.some((line) => line.product_id === medicine.id))
+                  .map((medicine) => (
+                    <option key={medicine.id} value={medicine.id} disabled={medicine.left < 1}>
+                      {medicine.name}, {medicine.left} left
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          {!isEditing && !notes.medicines.length && <p className="visit-history-text">None.</p>}
+        </div>
 
-              {visit.completed && (
-                <div className="notice ok visit-status-notice" role="status">
-                  <strong>Visit completed.</strong> {visit.petName}&apos;s notes are saved for this
-                  session.
-                </div>
-              )}
+        <div className="visit-section">
+          <h3 className="visit-section-title">Vaccine given today</h3>
+          {vaccines.map((vaccine) => {
+            const isGiven = notes.vaccine_ids.includes(vaccine.id)
+            if (!isEditing && !isGiven) return null
+            return (
+              <label className="visit-vaccine" key={vaccine.id}>
+                <input
+                  type="checkbox"
+                  checked={isGiven}
+                  disabled={!isEditing || (!isGiven && vaccine.left < 1)}
+                  onChange={() =>
+                    update({
+                      vaccine_ids: isGiven
+                        ? notes.vaccine_ids.filter((id) => id !== vaccine.id)
+                        : [...notes.vaccine_ids, vaccine.id],
+                    })
+                  }
+                />
+                <span>
+                  <strong>{vaccine.name}</strong>, {vaccine.dose.toLowerCase()}, {vaccine.left} left
+                  {isGiven && <span className="chip ok">Next due {longDay(vaccine.next_due_on)}</span>}
+                </span>
+              </label>
+            )
+          })}
+          {!isEditing && !notes.vaccine_ids.length && <p className="visit-history-text">None.</p>}
+        </div>
 
-              {!visit.completed && hasVisibleErrors && (
-                <div className="notice bad visit-status-notice" role="alert">
-                  Please fix the highlighted fields.
-                </div>
-              )}
+        <label className="field visit-field">
+          Notes for the next visit
+          <input type="text" {...text('notes')} />
+        </label>
+
+        <Messages error={saving.error} />
+        <div className="visit-footer">
+          {isEditing && (
+            <button type="submit" className="btn visit-submit-btn" disabled={saving.isBusy}>
+              {visit ? 'Save changes' : 'Complete visit'}
+            </button>
+          )}
+          {!isEditing && visit && (
+            <div className="notice ok visit-status-notice" role="status">
+              <strong>Visit completed.</strong>{' '}
+              {screen.is_billed ? 'It is on a confirmed bill.' : 'The front desk can make the bill.'}
             </div>
-          </form>
+          )}
+          {!isEditing && visit && screen.can_write && !screen.is_billed && (
+            <button type="button" className="btn-secondary visit-submit-btn" onClick={() => setEditing(true)}>
+              Change the notes
+            </button>
+          )}
+          {!visit && !screen.can_write && (
+            <p className="visit-history-text">The vet fills this in. You can read it here afterwards.</p>
+          )}
+          {visit && can('front_desk') && (
+            <BillButton
+              billId={appointment.bill_id}
+              appointment_ids={[appointment.id]}
+              className="btn visit-submit-btn"
+            />
+          )}
+          <Link className="btn-secondary visit-submit-btn" to={`/health-card/${screen.card.id}`}>
+            Health card
+          </Link>
+        </div>
+      </form>
+    </section>
+  )
+}
+
+// Design: docs/design/3-vet-visit.png
+function Visit() {
+  const navigate = useNavigate()
+  const askedId = Number(useParams().appointmentId) || null
+  const [pickedDay, setPickedDay] = useState(null)
+
+  // An appointment opened from another screen decides the day
+  const asked = useLoad(
+    () => (askedId ? call('pashu.visit', 'open_visit', [askedId]) : null),
+    askedId,
+    { keep: true },
+  )
+  const askedDay = askedId && asked.data?.appointment.id === askedId ? asked.data.appointment.day : null
+  const day = pickedDay || askedDay
+  const isWaiting = askedId && !day && !asked.error
+  const list = useLoad(() => (isWaiting ? null : call('pashu.appointment', 'vet_day', [day || false])), `${isWaiting} ${day}`, {
+    keep: true,
+  })
+
+  const appointments = list.data?.appointments || []
+  const firstId = (appointments.find((item) => item.state !== 'completed') || appointments[0])?.id
+  const activeId = askedId || firstId || null
+  const other = useLoad(
+    () => (activeId && activeId !== askedId ? call('pashu.visit', 'open_visit', [activeId]) : null),
+    `${activeId} ${askedId}`,
+  )
+  const { data: screen, error, setData } = askedId ? asked : other
+  const shownDay = list.data?.day
+
+  return (
+    <Page
+      title="Vet visit"
+      subtitle={shownDay ? longDay(shownDay) : ''}
+      actions={
+        <>
+          <input
+            type="date"
+            className="visit-day"
+            aria-label="Day"
+            value={shownDay || ''}
+            onChange={(event) => {
+              if (!event.target.value) return
+              setPickedDay(event.target.value)
+              navigate('/visit')
+            }}
+          />
+          {appointments.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`visit-slot-btn${item.id === activeId ? ' active' : ''}`}
+              aria-pressed={item.id === activeId}
+              title={item.staff}
+              onClick={() => {
+                setPickedDay(shownDay)
+                navigate(`/visit/${item.id}`)
+              }}
+            >
+              {item.time} {item.pet}
+              {item.state === 'completed' && ' ✓'}
+            </button>
+          ))}
+        </>
+      }
+    >
+      <Messages error={list.error || error} isReady={Boolean(list.data)} />
+      {list.data && !activeId && (
+        <section className="card">
+          <p>No consultations on {weekDay(shownDay)}. Choose another day, or book one in the schedule.</p>
         </section>
-      </div>
+      )}
+      {screen && screen.appointment.id === activeId && (
+        <div className="visit-columns">
+          <PatientCard card={screen.card} reason={screen.appointment.reason} />
+          <Notes
+            key={activeId}
+            screen={screen}
+            onSaved={(saved) => {
+              setData(saved)
+              list.reload()
+            }}
+          />
+        </div>
+      )}
     </Page>
   )
 }

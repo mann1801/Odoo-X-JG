@@ -78,6 +78,9 @@ class SampleData(models.AbstractModel):
         for days, pet_name, items, payment in BILLS:
             pet, day = self._ref(f'pet_{pet_name}'), clinic_today() - timedelta(days=days)
             bill = self.env['sale.order'].create({'partner_id': pet.owner_id.id, 'company_id': self.env.company.id})
+            # Bruno's vet visit in demo/bookings.xml is on this bill too
+            for appointment in pet.appointment_ids.filtered(lambda a: a.start.date() == day and not a.sale_order_id):
+                bill._add_appointment(appointment)
             for name, quantity in items:
                 bill._add_item(self._ref(name).id, quantity, pet.id)
             bill._confirm_bill(day)

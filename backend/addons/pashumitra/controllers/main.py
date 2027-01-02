@@ -8,9 +8,12 @@ Run <code>npm run build</code> in the <code>frontend</code> folder, then refresh
 
 class PashuMitra(Controller):
 
-    @route('/pashumitra', type='http', auth='user', methods=['GET'], readonly=True)
+    @route('/pashumitra', type='http', auth='public', methods=['GET'], readonly=True)
     def app(self):
-        """Show the React app. "npm run build" in frontend/ creates the files."""
+        """Show the React app. "npm run build" in frontend/ creates the files.
+
+        Visitors see its login screen. The files hold no data: every API checks the user.
+        """
         try:
             with file_open('pashumitra/static/app/index.html') as page:
                 html = page.read()
@@ -20,6 +23,15 @@ class PashuMitra(Controller):
             ('Content-Type', 'text/html; charset=utf-8'),
             ('Cache-Control', 'no-store'),  # a new build shows after a refresh
         ])
+
+    @route('/pashumitra/session', type='jsonrpc', auth='public', readonly=True)
+    def session(self):
+        """Who is logged in, if anyone. React needs the database name to log in."""
+        user = request.env.user
+        return {
+            'db': request.db,
+            'user': False if user._is_public() else request.env['pashu.app'].who_am_i(),
+        }
 
     @route('/pashumitra/bill/<int:bill_id>.pdf', type='http', auth='user', methods=['GET'])
     def bill_pdf(self, bill_id):

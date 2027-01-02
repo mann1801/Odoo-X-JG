@@ -1,200 +1,253 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import Messages from '../components/Messages.jsx'
 import Page from '../components/Page.jsx'
+import useSession from '../context/useSession.js'
+import { capital, plural, shortDay } from '../format.js'
+import useAction from '../hooks/useAction.js'
+import useLoad from '../hooks/useLoad.js'
+import { call, list } from '../odoo.js'
 import './Pets.css'
 
-const PETS = [
-  {
-    id: 'goldie',
-    name: 'Goldie',
-    breed: 'Golden Retriever',
-    age: '3 years',
-    weight: '30 kg',
-    temperament: 'Calm',
-    allergies: 'None known',
-    wellnessPlan: 'Yes',
-    owner: 'Arjun Desai',
-    phone: '90000 00002',
-    familyPets: 'Goldie, Sunny',
-    history: [
-      { date: '8 Jan', text: 'Boarding booked, 3 nights, kennel D1' },
-      { date: '2 Jan', text: 'Wellness Plan bill, ₹4,440 still due' },
-    ],
-  },
-  {
-    id: 'sunny',
-    name: 'Sunny',
-    breed: 'Golden Retriever',
-    age: '1 year',
-    weight: '22 kg',
-    temperament: 'Playful',
-    allergies: 'Chicken meal',
-    wellnessPlan: 'Yes',
-    owner: 'Arjun Desai',
-    phone: '90000 00002',
-    familyPets: 'Goldie, Sunny',
-    history: [
-      { date: '28 Dec', text: 'Full grooming session completed' },
-      { date: '15 Dec', text: 'Rabies booster given, next due Dec 2027' },
-    ],
-  },
-  {
-    id: 'bruno',
-    name: 'Bruno',
-    breed: 'Labrador',
-    age: '3 years',
-    weight: '28.5 kg',
-    temperament: 'Friendly',
-    allergies: 'Penicillin',
-    wellnessPlan: 'No',
-    owner: 'Nisha Patel',
-    phone: '98250 11223',
-    familyPets: 'Bruno',
-    history: [
-      { date: '3 Jan', text: 'Vet visit scheduled at 10:00 with Dr. Asha' },
-      { date: '22 Nov', text: 'Ear irritation check-up, Ear Drops prescribed' },
-    ],
-  },
-  {
-    id: 'rocky',
-    name: 'Rocky',
-    breed: 'German Shepherd',
-    age: '4 years',
-    weight: '34 kg',
-    temperament: 'Alert',
-    allergies: 'None known',
-    wellnessPlan: 'Yes',
-    owner: 'Farah Khan',
-    phone: '98791 44556',
-    familyPets: 'Rocky',
-    history: [
-      { date: '29 Dec', text: 'Routine check-up and deworming tablet' },
-      { date: '10 Nov', text: 'Boarding completed, 2 nights, kennel D3' },
-    ],
-  },
-  {
-    id: 'snoopy',
-    name: 'Snoopy',
-    breed: 'Beagle',
-    age: '2 years',
-    weight: '11 kg',
-    temperament: 'Curious',
-    allergies: 'Dust mites',
-    wellnessPlan: 'No',
-    owner: 'Dev Joshi',
-    phone: '97123 77889',
-    familyPets: 'Snoopy',
-    history: [
-      { date: '26 Dec', text: '7-in-1 vaccine dose 2 completed' },
-      { date: '5 Dec', text: 'Bath and nail trim completed' },
-    ],
-  },
-  {
-    id: 'misty',
-    name: 'Misty',
-    breed: 'Persian cat',
-    age: '2 years',
-    weight: '4.2 kg',
-    temperament: 'Shy',
-    allergies: 'None known',
-    wellnessPlan: 'Yes',
-    owner: 'Priya Nair',
-    phone: '99099 33445',
-    familyPets: 'Misty',
-    history: [
-      { date: '30 Dec', text: 'Cat boarding enquiry for kennel C2' },
-      { date: '12 Dec', text: 'FVRCP annual vaccination completed' },
-    ],
-  },
-]
+// Visits, vaccines and stays in one list, newest first
+function getHistory(card) {
+  return [
+    ...card.visits.map((visit) => ({
+      key: `visit ${visit.id}`,
+      day: visit.day,
+      text: [
+        `${visit.vet}: ${visit.diagnosis || 'visit'}`,
+        ...visit.medicines.map((medicine) => `${medicine.name}, ${medicine.dosage}`),
+      ].join('. '),
+    })),
+    ...card.vaccines.map((vaccine) => ({
+      key: `vaccine ${vaccine.id}`,
+      day: vaccine.given_on,
+      text: `${vaccine.vaccine}, ${vaccine.dose.toLowerCase()}${vaccine.next_due_on ? `. Next due ${shortDay(vaccine.next_due_on)}` : ''}`,
+    })),
+    ...card.stays.map((stay) => ({
+      key: `stay ${stay.id}`,
+      day: stay.check_in,
+      text: `Boarding until ${shortDay(stay.check_out)}, kennel ${stay.kennel}, ${capital(stay.state).toLowerCase()}`,
+    })),
+  ].sort((a, b) => b.day.localeCompare(a.day))
+}
 
-const SEARCH_PATTERN = /^[a-zA-Z0-9\s+\-'.]*$/
+function EditPet({ card, onSaved, onCancel }) {
+  const [form, setForm] = useState({
+    breed: card.breed || '',
+    weight_kg: card.weight_kg || '',
+    temperament: card.temperament,
+    allergies: card.allergies || '',
+  })
+  const saving = useAction()
+  const input = (name) => ({
+    value: form[name],
+    onChange: (event) => setForm({ ...form, [name]: event.target.value }),
+  })
 
-function validateSearch(value) {
-  if (value.length > 60) {
-    return 'Keep search under 60 characters.'
+  function save(event) {
+    event.preventDefault()
+    saving.run(async () => {
+      const values = { ...form, weight_kg: Number(form.weight_kg) || 0, allergies: form.allergies.trim() || false }
+      await call('pashu.pet', 'write', [[card.id], values])
+      onSaved()
+    })
   }
-  if (!SEARCH_PATTERN.test(value)) {
-    return 'Use letters, numbers, or spaces only.'
+
+  return (
+    <form className="pets-section" onSubmit={save}>
+      <div className="pets-meta-grid">
+        <label className="field">
+          Breed
+          <input type="text" {...input('breed')} />
+        </label>
+        <label className="field">
+          Weight (kg)
+          <input type="number" min="0" max="120" step="any" {...input('weight_kg')} />
+        </label>
+        <label className="field">
+          Temperament
+          <select {...input('temperament')}>
+            <option value="calm">Calm</option>
+            <option value="anxious">Anxious</option>
+            <option value="reactive">Reactive</option>
+          </select>
+        </label>
+        <label className="field">
+          Allergies
+          <input type="text" {...input('allergies')} />
+        </label>
+      </div>
+      <Messages error={saving.error} />
+      <div className="pets-detail-actions">
+        <button type="submit" className="btn pets-action-btn" disabled={saving.isBusy}>
+          Save
+        </button>
+        <button type="button" className="btn-secondary pets-action-btn" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function PetDetails({ petId, onSaved }) {
+  const { can } = useSession()
+  const [isEditing, setEditing] = useState(false)
+  const { data, error, reload } = useLoad(async () => {
+    const card = await call('pashu.pet', 'health_card', [[petId]])
+    const family = await list('pashu.pet', ['name'], [['owner_id', '=', card.owner.id]])
+    return { card, family }
+  }, petId)
+
+  if (!data) {
+    return (
+      <section className="card pets-card pets-detail-card">
+        <Messages error={error} isReady={false} />
+      </section>
+    )
   }
-  return ''
+  const { card, family } = data
+  const history = getHistory(card)
+  const facts = [
+    ['Temperament', capital(card.temperament)],
+    ['Allergies', card.allergies || 'None known'],
+    ['Wellness Plan', card.wellness_plan_until ? `Until ${shortDay(card.wellness_plan_until)}` : 'No'],
+    ['Next vaccine', card.next_vaccine ? `${card.next_vaccine.vaccine}, ${shortDay(card.next_vaccine.due_on)}` : 'None due'],
+    [
+      'Next appointment',
+      card.next_appointment ? `${shortDay(card.next_appointment.day)}, ${card.next_appointment.time}` : 'None',
+    ],
+    ['Usual vet', card.usual_vet || 'None'],
+  ]
+
+  return (
+    <section className="card pets-card pets-detail-card" aria-label="Pet details">
+      <div className="pets-detail-head">
+        <div className="pets-detail-title-group">
+          <h2>{card.name}</h2>
+          <p className="muted">
+            {[card.breed || capital(card.species), card.age, card.weight_kg && `${card.weight_kg} kg`]
+              .filter(Boolean)
+              .join(', ')}
+          </p>
+        </div>
+        <div className="pets-detail-actions">
+          {can('front_desk', 'vet') && (
+            <Link className="btn pets-action-btn" to={`/appointments?pet=${card.id}`}>
+              Book visit
+            </Link>
+          )}
+          {can('front_desk') && (
+            <Link className="btn-secondary pets-action-btn" to={`/boarding?pet=${card.id}`}>
+              Book stay
+            </Link>
+          )}
+          {can('front_desk', 'vet') && !isEditing && (
+            <button type="button" className="btn-secondary pets-action-btn" onClick={() => setEditing(true)}>
+              Edit
+            </button>
+          )}
+          <Link className="btn-secondary pets-action-btn" to={`/health-card/${card.id}`}>
+            Health card
+          </Link>
+        </div>
+      </div>
+
+      {isEditing ? (
+        <EditPet
+          card={card}
+          onCancel={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false)
+            reload()
+            onSaved()
+          }}
+        />
+      ) : (
+        <div className="pets-meta-grid">
+          {facts.map(([label, value]) => (
+            <div className="pets-meta-item" key={label}>
+              <span className="pets-meta-label">{label}</span>
+              <span className="pets-meta-value">{value}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="pets-section">
+        <h3 className="pets-section-title">Family</h3>
+        <p className="pets-family-text">
+          {card.owner.name}, {card.owner.phone || 'no phone'}. Pets: {family.map((pet) => pet.name).join(', ')}
+        </p>
+      </div>
+
+      <div className="pets-section">
+        <h3 className="pets-section-title">Full history</h3>
+        <div className="pets-history-list">
+          {history.map((entry) => (
+            <div className="pets-history-row" key={entry.key}>
+              <span className="pets-history-date">{shortDay(entry.day)}</span>
+              <span className="pets-history-text">{entry.text}</span>
+            </div>
+          ))}
+          {history.length === 0 && <p className="muted">Nothing yet.</p>}
+        </div>
+      </div>
+    </section>
+  )
 }
 
 // Design: docs/design/pets.png
 function Pets() {
+  const navigate = useNavigate()
+  const askedId = Number(useParams().petId) || null
   const [search, setSearch] = useState('')
-  const [selectedId, setSelectedId] = useState('goldie')
-
-  const searchError = validateSearch(search)
-
-  const filteredPets = useMemo(() => {
-    const rawQuery = search.trim().toLowerCase()
-    if (!rawQuery || searchError) return PETS
-
-    const compactPhoneQuery = rawQuery.replace(/[\s+-]/g, '')
-
-    return PETS.filter((pet) => {
-      const compactPhone = pet.phone.replace(/[\s+-]/g, '').toLowerCase()
-      return (
-        pet.name.toLowerCase().includes(rawQuery) ||
-        pet.breed.toLowerCase().includes(rawQuery) ||
-        pet.owner.toLowerCase().includes(rawQuery) ||
-        pet.phone.toLowerCase().includes(rawQuery) ||
-        (compactPhoneQuery.length > 0 && compactPhone.includes(compactPhoneQuery))
-      )
-    })
-  }, [search, searchError])
-
-  const activePet =
-    filteredPets.find((pet) => pet.id === selectedId) ||
-    filteredPets[0] ||
-    PETS.find((pet) => pet.id === selectedId) ||
-    PETS[0]
+  const text = search.trim()
+  const { data: pets, error, reload } = useLoad(
+    () =>
+      list(
+        'pashu.pet',
+        ['name', 'breed', 'species', 'owner_id'],
+        text
+          ? ['|', '|', '|', ...['name', 'breed', 'owner_id.name', 'owner_id.phone'].map((field) => [field, 'ilike', text])]
+          : [],
+        { order: 'name', limit: 50 },
+      ),
+    text,
+    { keep: true },
+  )
+  const activeId = askedId || pets?.[0]?.id
 
   return (
-    <Page title="Pets and owners" subtitle="Search by pet, owner or phone">
+    <Page title="Pets and owners" subtitle={pets ? `Search by pet, owner or phone. ${plural(pets.length, 'pet')} shown.` : ''}>
       <div className="pets-columns">
         <section className="card pets-card" aria-label="Pet directory">
-          <label className={`field pets-search-field${searchError ? ' has-error' : ''}`}>
+          <label className="field pets-search-field">
             Search
-            <input
-              type="text"
-              maxLength={60}
-              value={search}
-              aria-invalid={Boolean(searchError)}
-              aria-describedby={searchError ? 'pets-search-error' : undefined}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {searchError && (
-              <span id="pets-search-error" className="pets-field-error" role="alert">
-                {searchError}
-              </span>
-            )}
+            <input type="search" maxLength={60} value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
-
-          <div className="pets-list" role="listbox" aria-label="Pets">
-            {filteredPets.length > 0 ? (
-              filteredPets.map((pet) => {
-                const isActive = pet.id === activePet.id
-                return (
-                  <button
-                    key={pet.id}
-                    type="button"
-                    role="option"
-                    aria-selected={isActive}
-                    className={`pets-list-item${isActive ? ' active' : ''}`}
-                    onClick={() => setSelectedId(pet.id)}
-                  >
-                    <span className="pets-list-primary">
-                      <span className="pets-list-name">{pet.name}</span>
-                      <span className="pets-list-breed">{pet.breed}</span>
-                    </span>
-                    <span className="pets-list-owner">{pet.owner}</span>
-                  </button>
-                )
-              })
-            ) : (
+          <Messages error={error} isReady={Boolean(pets)} />
+          <div className="pets-list">
+            {pets?.map((pet) => (
+              <button
+                key={pet.id}
+                type="button"
+                aria-pressed={pet.id === activeId}
+                className={`pets-list-item${pet.id === activeId ? ' active' : ''}`}
+                onClick={() => navigate(`/pets/${pet.id}`, { replace: true })}
+              >
+                <span className="pets-list-primary">
+                  <span className="pets-list-name">{pet.name}</span>
+                  <span className="pets-list-breed">{pet.breed || capital(pet.species)}</span>
+                </span>
+                <span className="pets-list-owner">{pet.owner_id[1]}</span>
+              </button>
+            ))}
+            {pets?.length === 0 && (
               <div className="pets-empty" role="status">
-                <span>No pets or owners match &ldquo;{search.trim()}&rdquo;.</span>
+                <span>No pets or owners match &ldquo;{text}&rdquo;. New pets start as an enquiry.</span>
                 <button type="button" className="pets-clear-btn" onClick={() => setSearch('')}>
                   Clear search
                 </button>
@@ -202,60 +255,7 @@ function Pets() {
             )}
           </div>
         </section>
-
-        <section className="card pets-card pets-detail-card" aria-label="Pet details">
-          <div className="pets-detail-head">
-            <div className="pets-detail-title-group">
-              <h2>{activePet.name}</h2>
-              <p className="muted">
-                {activePet.breed}, {activePet.age}, {activePet.weight}
-              </p>
-            </div>
-
-            <div className="pets-detail-actions">
-              <button type="button" className="btn pets-action-btn">
-                Book visit
-              </button>
-              <button type="button" className="btn-secondary pets-action-btn">
-                Book stay
-              </button>
-            </div>
-          </div>
-
-          <div className="pets-meta-grid">
-            <div className="pets-meta-item">
-              <span className="pets-meta-label">Temperament</span>
-              <span className="pets-meta-value">{activePet.temperament}</span>
-            </div>
-            <div className="pets-meta-item">
-              <span className="pets-meta-label">Allergies</span>
-              <span className="pets-meta-value">{activePet.allergies}</span>
-            </div>
-            <div className="pets-meta-item">
-              <span className="pets-meta-label">Wellness Plan</span>
-              <span className="pets-meta-value">{activePet.wellnessPlan}</span>
-            </div>
-          </div>
-
-          <div className="pets-section">
-            <h3 className="pets-section-title">Family</h3>
-            <p className="pets-family-text">
-              {activePet.owner}, {activePet.phone}. Pets: {activePet.familyPets}
-            </p>
-          </div>
-
-          <div className="pets-section">
-            <h3 className="pets-section-title">Full history</h3>
-            <div className="pets-history-list">
-              {activePet.history.map((entry) => (
-                <div className="pets-history-row" key={`${entry.date}-${entry.text}`}>
-                  <span className="pets-history-date">{entry.date}</span>
-                  <span className="pets-history-text">{entry.text}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        {activeId && <PetDetails key={activeId} petId={activeId} onSaved={reload} />}
       </div>
     </Page>
   )

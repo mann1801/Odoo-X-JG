@@ -17,7 +17,8 @@ React calls Odoo at one address, `/web/dataset/call_kw`. The helper in `frontend
    ODOO_URL=http://localhost:8069
    ```
 
-2. Log in at `/web/login` on the React address, for example `http://localhost:5173/web/login?redirect=/`.
+2. Open the React address and log in on our own login screen, with your Odoo user. The user needs a clinic role:
+   a manager sets it in Odoo, in **Settings > Users**.
 3. Call an API:
 
    ```js
@@ -43,12 +44,22 @@ try {
 
 | Screen | Table | API | What it does |
 |---|---|---|---|
+| Every screen | `pashu.app` | `who_am_i` | The logged-in user and their roles |
+| Every screen | `pashu.app` | `options` | What the clinic sells, with prices and stock |
+| Enquiries | `crm.lead` | `enquiries`, `get_enquiry` | All enquiries, or one, with the booking |
+| Enquiries | `crm.lead` | `save_enquiry` | Adds or changes an enquiry |
+| Enquiries | `crm.lead` | `book` | Makes the owner, the pet and the booking together |
 | Enquiries | `crm.lead` | `convert` | Makes the owner and pet from an enquiry |
 | Appointments | `pashu.appointment` | `free_slots` | One day's schedule and free times |
 | Appointments | `pashu.appointment` | `leave_conflicts` | Bookings to move because staff are on leave |
+| Vet visit | `pashu.appointment` | `vet_day` | The consultations of one day |
+| Vet visit | `pashu.visit` | `open_visit` | Everything the vet needs for one appointment |
+| Vet visit | `pashu.visit` | `save_visit` | Saves notes, medicines and vaccines |
 | Pets | `pashu.pet` | `health_card` | Everything about one pet |
 | Boarding | `pashu.kennel` | `free_kennels` | Kennels for some dates, and who is in them |
+| Boarding | `pashu.boarding` | `get_stay` | One stay with its care tasks |
 | Boarding | `pashu.care.task` | `mark_done` | Ticks or unticks a care task |
+| Bills | `sale.order` | `get_bills` | What needs a bill, and the latest bills |
 | Bills | `sale.order` | `create_bill` | Makes a bill from appointments, stays or shop items |
 | Bills | `sale.order` | `get_bill` | Opens a bill |
 | Bills | `sale.order` | `add_item`, `remove_item` | Changes a draft bill |
@@ -60,7 +71,23 @@ try {
 
 ## Enquiries
 
+### `enquiries`, `save_enquiry` and `book`
+
+```js
+const all = await call('crm.lead', 'enquiries')
+const enquiry = await call('crm.lead', 'save_enquiry', [values])            // add
+await call('crm.lead', 'save_enquiry', [values, enquiry.id])                // change
+await call('crm.lead', 'book', [[enquiry.id]], { start: slot.start, staff_id: staff.id, room_id: slot.room_id })
+await call('crm.lead', 'book', [[enquiry.id]], { check_in: '2027-01-04', nights: 3, kennel_id: 5, diet: 'Boiled rice' })
+```
+
+- **`book`** makes the owner, the pet and the booking together. If the slot was just taken, nothing is saved.
+- A Wellness Plan or a Starter Pack has no date, so `book` without arguments makes its bill.
+- **Lost:** `call('crm.lead', 'action_set_lost', [[id]])`. **Reopen:** `call('crm.lead', 'action_unarchive', [[id]])`.
+
 ### `convert`
+
+Only makes the owner and pet. `book` calls it for you.
 
 ```js
 const result = await call('crm.lead', 'convert', [[leadId]])
@@ -97,6 +124,8 @@ const day = await call('pashu.appointment', 'free_slots', [serviceId, '2027-01-0
 }
 ```
 
+For a pet that isn't saved yet, leave `petId` out and add `{ temperament: 'aggressive' }`.
+
 Every vet and groomer is in the list, so this one call fills the whole schedule. `reason` says why someone
 can't take this pet, such as "Only a senior groomer can take Rocky".
 
@@ -129,6 +158,17 @@ const conflicts = await call('pashu.appointment', 'leave_conflicts') // today an
 
 For the "Move Luna to Imran" button: `call('pashu.appointment', 'write', [[4], { staff_id: 29 }])`.
 For other dates, pass `['2027-01-10', '2027-01-20']`.
+
+## Vet visit
+
+```js
+const day = await call('pashu.appointment', 'vet_day')                      // or ['2027-01-04']
+const visit = await call('pashu.visit', 'open_visit', [appointmentId])
+await call('pashu.visit', 'save_visit', [appointmentId, values])
+```
+
+A vet sees only their own pets. Saving completes the appointment. Saving again replaces the notes and refreshes a
+draft bill. Once the bill is confirmed or part-paid, the visit can't change.
 
 ## Pets
 
@@ -220,8 +260,7 @@ await call('pashu.care.task', 'mark_done', [[taskId], false]) // untick
 { "id": 1, "done_at": "2027-01-02 06:02:35", "done_by": "Caretaker", "stay_progress": 6 }
 ```
 
-To list a stay's tasks:
-`list('pashu.care.task', ['name', 'kind', 'due_at', 'done_at'], [['boarding_id', '=', stayId]])`
+To open a stay with its tasks: `call('pashu.boarding', 'get_stay', [[stayId]])`
 
 ## Bills
 
@@ -286,14 +325,8 @@ await call('sale.order', 'pay', [[billId]], { method: 'cash', amount: 1000 })   
 - **`reference`** is optional, such as the UPI number.
 - **`pdf_url`** is the GST invoice, ready after `confirm_bill`. Open it with `<a href={bill.pdf_url} target="_blank">`.
 
-To list bills:
-
-```js
-await list('sale.order', ['name', 'partner_id', 'amount_total', 'bill_state'],
-  [['company_id.name', '=', 'PashuMitra Pet Care']], { limit: 50 })
-```
-
-You can show `bill_state`, but you can't filter or sort by it, because Odoo works it out each time.
+To list bills: `const { to_bill, bills } = await call('sale.order', 'get_bills')`. `to_bill` is the visits and stays without
+a bill, one row for each owner and day.
 
 ## Dashboard
 
@@ -393,11 +426,5 @@ Odoo checks the role on every call, so hiding a button in React is only for a cl
 | Alerts | See | See | See | See | See, with stock and expiry |
 | Prices, rooms, kennels | See | See | See | See | Full |
 
-To hide a menu item, ask Odoo for the role of the person who is logged in:
-
-```js
-const isVet = await call('res.users', 'has_group', [[userId], 'pashumitra.group_vet'])
-```
-
-The groups are `group_front_desk`, `group_vet`, `group_groomer`, `group_caretaker` and `group_manager`.
-`userId` is `uid` in the answer of `/web/session/get_session_info`. The manager is in every group.
+`frontend/src/screens.js` lists the menu and the roles for each screen. In a component, `useSession()` gives the
+logged-in user and their roles: `front_desk`, `vet`, `groomer`, `caretaker` and `manager`. A manager has every role.

@@ -3,7 +3,7 @@ from datetime import datetime, time, timedelta
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-from .common import clinic_today, to_utc
+from .common import clinic_today, time_label, to_clinic_time, to_utc
 
 
 class Boarding(models.Model):
@@ -147,3 +147,39 @@ class Boarding(models.Model):
         """Open the bill, creating it the first time."""
         bill = self.env['sale.order'].create_bill(boarding_ids=self.ids)
         return self.env['sale.order'].browse(bill['id'])._action_open_bill()
+
+    # ---- APIs ----
+
+    def get_stay(self):
+        """API: one stay with its whole care checklist."""
+        self.ensure_one()
+        self.check_access('read')
+        stay, now = self.sudo(), fields.Datetime.now()
+        return {
+            'id': stay.id,
+            'pet_id': stay.pet_id.id,
+            'pet': stay.pet_id.name,
+            'species': stay.species,
+            'allergies': stay.pet_id.allergies,
+            'owner': stay.owner_id.name,
+            'phone': stay.owner_phone,
+            'kennel': stay.kennel_id.name,
+            'check_in': fields.Date.to_string(stay.check_in),
+            'check_out': fields.Date.to_string(stay.check_out),
+            'nights': stay.nights,
+            'state': stay.state,
+            'diet': stay.diet,
+            'medication': stay.medication,
+            'bill_id': stay.sale_order_id.id,
+            'progress': round(stay.task_progress),
+            'tasks': [{
+                'id': task.id,
+                'name': task.name,
+                'kind': task.kind,
+                'day': fields.Date.to_string(to_clinic_time(task.due_at).date()),
+                'time': time_label(to_clinic_time(task.due_at)),
+                'is_done': bool(task.done_at),
+                'done_by': task.done_by_id.name,
+                'is_late': not task.done_at and task.due_at < now,
+            } for task in stay.task_ids.sorted('due_at')],
+        }
