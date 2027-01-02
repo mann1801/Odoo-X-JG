@@ -5,9 +5,9 @@ services:
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: odoo
-      POSTGRES_PASSWORD: odoo   # for local development only
+      POSTGRES_PASSWORD: ${ODOO_DB_PASSWORD:-odoo}   # the default is for local development only
     ports:
-      - "127.0.0.1:${DB_PORT:-5433}:5432"   # for pgAdmin, only this computer can connect
+      - "${DB_BIND:-127.0.0.1}:${DB_PORT:-5433}:5432"   # for pgAdmin, only this computer unless DB_BIND is set
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -23,9 +23,9 @@ services:
     environment:
       HOST: db
       USER: odoo
-      PASSWORD: odoo
+      PASSWORD: ${ODOO_DB_PASSWORD:-odoo}
     ports:
-      - "127.0.0.1:${ODOO_PORT:-8069}:8069"   # only this computer can open it
+      - "${ODOO_BIND:-127.0.0.1}:${ODOO_PORT:-8069}:8069"   # only this computer unless ODOO_BIND is set
     volumes:
       - odoo-data:/var/lib/odoo
       - ./config:/etc/odoo:ro
