@@ -217,15 +217,13 @@ class Dashboard(models.AbstractModel):
 
     @api.model
     def _get_stock_alerts(self):
-        """Products at or below the minimum in Odoo's reordering rules. Expired stock doesn't count."""
-        warehouse, alerts = self.env.company._get_warehouse(), []
-        for rule in self.env['stock.warehouse.orderpoint'].search([('warehouse_id', '=', warehouse.id)]):
-            left = rule.product_id.with_context(warehouse_id=warehouse.id).free_qty
-            if left <= rule.product_min_qty:
-                alerts.append(self._alert(
-                    'low_stock', 'urgent', self.env._("Low stock"),
-                    self.env._("%(product)s: %(left)g left", product=rule.product_id.name, left=left), rule.product_id))
-        return alerts
+        """Products below or above the limits that the manager set."""
+        Stock = self.env['pashu.stock']
+        titles = {'low': self.env._("Low stock"), 'high': self.env._("High stock")}
+        return [self._alert(
+            f"{row['status']}_stock", 'urgent' if row['status'] == 'low' else 'soon', titles[row['status']],
+            Stock._get_message(row), self.env['product.product'].browse(row['id']),
+        ) for row in Stock._get_levels() if row['status'] in titles]
 
     @api.model
     def _get_expiry_alerts(self):

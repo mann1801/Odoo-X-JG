@@ -155,6 +155,7 @@ Each screen has its own file, so we don't edit the same one:
 | Boarding | `Boarding.jsx` | `4-boarding.png` |
 | Bills | `Bills.jsx` (list), `Bill.jsx` (one bill) | `5-bill.png` |
 | Dashboard | `Dashboard.jsx` | `6-dashboard.png` |
+| Stock | `Stock.jsx` | - |
 | Pets and owners | `Pets.jsx` | `pets.png` |
 | Health card | `HealthCard.jsx` | `health-card.png` |
 

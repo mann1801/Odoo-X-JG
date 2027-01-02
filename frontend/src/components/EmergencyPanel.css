@@ -1,0 +1,60 @@
+.emergency {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.emergency-switch {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.emergency-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.emergency-options legend {
+  margin-bottom: 6px;
+  color: #43544e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.emergency-option {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--input-line);
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.emergency-option:has(:checked) {
+  border-color: #a63218;
+  background: #fce9e3;
+}
+
+.emergency-option input {
+  flex: none;
+  margin: 4px 0 0;
+  accent-color: #a63218;
+}
+
+.emergency-option small {
+  display: block;
+  color: #7c240f;
+  font-size: 13px;
+}

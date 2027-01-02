@@ -300,7 +300,7 @@ class Appointment(models.Model):
             'day': fields.Date.to_string(midnight.date()),
             'appointments': [{
                 'id': a.id, 'time': time_label(to_clinic_time(a.start)), 'pet': a.pet_id.name,
-                'staff': a.staff_id.name, 'state': a.state,
+                'staff': a.staff_id.name, 'state': a.state, 'is_emergency': a.is_emergency,
             } for a in appointments],
         }
 
