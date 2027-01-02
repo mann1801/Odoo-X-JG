@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="owner_nisha" model="res.partner">
+        <field name="name">Nisha Patel</field>
+        <field name="phone">+91 90000 00001</field>
+    </record>
+    <record id="owner_arjun" model="res.partner">
+        <field name="name">Arjun Desai</field>
+        <field name="phone">+91 90000 00002</field>
+    </record>
+    <record id="owner_farah" model="res.partner">
+        <field name="name">Farah Khan</field>
+        <field name="phone">+91 90000 00003</field>
+    </record>
+    <record id="owner_dev" model="res.partner">
+        <field name="name">Dev Joshi</field>
+        <field name="phone">+91 90000 00004</field>
+    </record>
+    <record id="owner_priya" model="res.partner">
+        <field name="name">Priya Nair</field>
+        <field name="phone">+91 90000 00005</field>
+    </record>
+    <record id="owner_rohan" model="res.partner">
+        <field name="name">Rohan Gupta</field>
+        <field name="phone">+91 90000 00006</field>
+    </record>
+    <record id="owner_sneha" model="res.partner">
+        <field name="name">Sneha Rao</field>
+        <field name="phone">+91 90000 00007</field>
+    </record>
+    <record id="owner_anita" model="res.partner">
+        <field name="name">Anita Das</field>
+        <field name="phone">+91 90000 00008</field>
+    </record>
+    <record id="owner_leela" model="res.partner">
+        <field name="name">Leela Menon</field>
+        <field name="phone">+91 90000 00009</field>
+    </record>
+    <record id="pet_bruno" model="pashu.pet">
+        <field name="name">Bruno</field>
+        <field name="owner_id" ref="owner_nisha"/>
+        <field name="species">dog</field>
+        <field name="breed">Labrador</field>
+        <field name="birth_date" eval="datetime.today() - relativedelta(months=24)"/>
+        <field name="weight_kg">28.5</field>
+        <field name="allergies">Chicken</field>
+        <field name="temperament">calm</field>
+        <field name="usual_vet_id" ref="staff_kabir"/>
+    </record>
+    <record id="pet_goldie" model="pashu.pet">
+        <field name="name">Goldie</field>
+        <field name="owner_id" ref="owner_arjun"/>
+        <field name="species">dog</field>
+        <field name="breed">Golden Retriever</field>
+        <field name="birth_date" eval="datetime.today() - relativedelta(months=36)"/>
+        <field name="weight_kg">30</field>
+        <field name="temperament">calm</field>
+        <field name="usual_vet_id" ref="staff_kabir"/>
+        <field name="wellness_start" eval="datetime.today() - timedelta(days=200)"/>
+        <field name="wellness_end" eval="datetime.today() + timedelta(days=165)"/>
+    </record>
+    <record id="pet_sunny" model="pashu.pet">
+        <field name="name">Sunny</field>
+        <field name="owner_id" ref="owner_arjun"/>
+        <field name="species">dog</field>
+        <field name="breed">Golden Retriever</field>
+        <field name="birth_date" eval="datetime.today() - relativedelta(months=30)"/>
+        <field name="weight_kg">29</field>
+        <field name="temperament">calm</field>
+        <field name="usual_vet_id" ref="staff_tara"/>
+    </record>
+    <record id="pet_rocky" model="pashu.pet">
+        <field name="name">Rocky</field>
+        <field name="owner_id" ref="owner_farah"/>
+        <field name="species">dog</field>
+        <field name="breed">German Shepherd</field>
+        <field name="birth_date" eval="datetime.today() - relativedelta(months=48)"/>
+        <field name="weight_kg">34</field>
+        <field name="temperament">reactive</field>
+        <field name="usual_vet_id" ref="staff_asha"/>
+    </record>
+    <record id="pet_snoopy" model="pashu.pet">
+        <field name="name">Snoopy</field>
+        <field name="owner_id" ref="owner_dev"/>
+        <field name="species">dog</field>
+        <field name="breed">Beagle</field>
+        <field name="birth_date" eval="datetime.today() - relativedelta(months=48)"/>
+        <field name="weight_kg">12</field>
+        <field name="allergies">Dairy</field>
+        <field name="temperament">calm</field>
+        <field name="usual_vet_id" ref="staff_kabir"/>
+    </record>
+    <record id="pet_misty" model="pashu.pet">
+        <field name="name">Misty</field>
+        <field name="owner_id" ref="owner_priya"/>
+        <field name="species">cat</field>
+        <field name="breed">Persian</field>
+        <field name="birth_date" eval="datetime.today() - relativedelta(months=30)"/>
+        <field name="weight_kg">4.2</field>
+        <field name="temperament">anxious</field>
+        <field name="usual_vet_id" ref="staff_tara"/>
+    </record>
+    <record id="pet_tiger" model="pashu.pet">
+        <field name="name">Tiger</field>
+        <field name="owner_id" ref="owner_rohan"/>
+        <field name="species">dog</field>
+        <field name="breed">Indie</field>
+        <field name="birth_date" eval="datetime.today() - relativedelta(months=40)"/>
+        <field name="weight_kg">18</field>
+        <field name="temperament">calm</field>
+        <field name="usual_vet_id" ref="staff_asha"/>
+    </record>
+    <record id="pet_coco" model="pashu.pet">
+        <field name="name">Coco</field>
+        <field name="owner_id" ref="owner_sneha"/>
+        <field name="species">dog</field>
+        <field name="breed">Pug</field>
+        <field name="birth_date" eval="datetime.today() - relativedelta(months=28)"/>
+        <field name="weight_kg">8</field>
+        <field name="temperament">anxious</field>
+        <field name="usual_vet_id" ref="staff_kabir"/>
+    </record>
+    <record id="pet_luna" model="pashu.pet">
+        <field name="name">Luna</field>
+        <field name="owner_id" ref="owner_anita"/>
+        <field name="species">cat</field>
+        <field name="breed">Indie</field>
+        <field name="birth_date" eval="datetime.today() - relativedelta(months=20)"/>
+        <field name="weight_kg">3.8</field>
+        <field name="temperament">calm</field>
+        <field name="usual_vet_id" ref="staff_tara"/>
+    </record>
+    <record id="pet_oreo" model="pashu.pet">
+        <field name="name">Oreo</field>
+        <field name="owner_id" ref="owner_leela"/>
+        <field name="species">dog</field>
+        <field name="breed">Dachshund</field>
+        <field name="birth_date" eval="datetime.today() - relativedelta(months=60)"/>
+        <field name="weight_kg">9</field>
+        <field name="allergies">Penicillin</field>
+        <field name="temperament">calm</field>
+        <field name="usual_vet_id" ref="staff_asha"/>
+    </record>
+</odoo>

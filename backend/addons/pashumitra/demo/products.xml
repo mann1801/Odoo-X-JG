@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Vaccine schedules are examples: confirm them with a vet before real use. -->
+    <record id="product_rabies" model="product.product">
+        <field name="name">Rabies Vaccine</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="tracking">lot</field>
+        <field name="use_expiration_date" eval="True"/>
+        <field name="clinic_type">vaccine</field>
+        <field name="list_price">350</field>
+    </record>
+    <record id="product_7in1" model="product.product">
+        <field name="name">7-in-1 Vaccine</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="tracking">lot</field>
+        <field name="use_expiration_date" eval="True"/>
+        <field name="clinic_type">vaccine</field>
+        <field name="list_price">800</field>
+        <field name="vaccine_species">dog</field>
+        <field name="series_doses">3</field>
+    </record>
+    <record id="product_deworming" model="product.product">
+        <field name="name">Deworming Tablet</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="tracking">lot</field>
+        <field name="use_expiration_date" eval="True"/>
+        <field name="clinic_type">medicine</field>
+        <field name="list_price">60</field>
+    </record>
+    <record id="product_tick_flea" model="product.product">
+        <field name="name">Tick &amp; Flea Spot-on</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="tracking">lot</field>
+        <field name="use_expiration_date" eval="True"/>
+        <field name="clinic_type">medicine</field>
+        <field name="list_price">450</field>
+    </record>
+    <record id="product_antibiotic" model="product.product">
+        <field name="name">Antibiotic 250mg</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="tracking">lot</field>
+        <field name="use_expiration_date" eval="True"/>
+        <field name="clinic_type">medicine</field>
+        <field name="list_price">25</field>
+    </record>
+    <record id="product_ear_drops" model="product.product">
+        <field name="name">Ear Drops</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="tracking">lot</field>
+        <field name="use_expiration_date" eval="True"/>
+        <field name="clinic_type">medicine</field>
+        <field name="list_price">220</field>
+    </record>
+    <record id="product_dog_food" model="product.product">
+        <field name="name">Dog Food 3kg</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="tracking">lot</field>
+        <field name="use_expiration_date" eval="True"/>
+        <field name="clinic_type">food</field>
+        <field name="list_price">1200</field>
+    </record>
+    <record id="product_cat_food" model="product.product">
+        <field name="name">Cat Food 1kg</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="tracking">lot</field>
+        <field name="use_expiration_date" eval="True"/>
+        <field name="clinic_type">food</field>
+        <field name="list_price">550</field>
+    </record>
+</odoo>

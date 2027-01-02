@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Prices are before GST. The consultation price is a placeholder: change it in Odoo. -->
+    <record id="service_consultation" model="product.product">
+        <field name="name">Vet Consultation</field>
+        <field name="type">service</field>
+        <field name="clinic_type">consultation</field>
+        <field name="list_price">500</field>
+        <field name="duration_min">20</field>
+    </record>
+    <record id="service_grooming" model="product.product">
+        <field name="name">Full Grooming Session</field>
+        <field name="type">service</field>
+        <field name="clinic_type">grooming</field>
+        <field name="list_price">1500</field>
+        <field name="duration_min">60</field>
+    </record>
+    <record id="service_boarding" model="product.product">
+        <field name="name">Pet Boarding (per night)</field>
+        <field name="type">service</field>
+        <field name="clinic_type">boarding</field>
+        <field name="list_price">900</field>
+    </record>
+    <record id="service_wellness" model="product.product">
+        <field name="name">Annual Wellness Plan</field>
+        <field name="type">service</field>
+        <field name="clinic_type">wellness_plan</field>
+        <field name="list_price">8000</field>
+    </record>
+    <record id="service_puppy" model="product.product">
+        <field name="name">Puppy Starter Pack</field>
+        <field name="type">service</field>
+        <field name="clinic_type">puppy_pack</field>
+        <field name="list_price">4500</field>
+    </record>
+</odoo>

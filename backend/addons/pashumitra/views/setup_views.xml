@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="room_view_list" model="ir.ui.view">
+        <field name="name">pashu.room.list</field>
+        <field name="model">pashu.room</field>
+        <field name="arch" type="xml">
+            <list string="Rooms" editable="bottom"><field name="name"/><field name="kind"/></list>
+        </field>
+    </record>
+    <record id="room_action" model="ir.actions.act_window">
+        <field name="name">Rooms</field>
+        <field name="res_model">pashu.room</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <record id="kennel_view_list" model="ir.ui.view">
+        <field name="name">pashu.kennel.list</field>
+        <field name="model">pashu.kennel</field>
+        <field name="arch" type="xml">
+            <list string="Kennels" editable="bottom"><field name="name"/><field name="species"/></list>
+        </field>
+    </record>
+    <record id="kennel_action" model="ir.actions.act_window">
+        <field name="name">Kennels</field>
+        <field name="res_model">pashu.kennel</field>
+        <field name="view_mode">list</field>
+    </record>
+</odoo>

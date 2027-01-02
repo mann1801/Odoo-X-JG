@@ -13,6 +13,6 @@ export default defineConfig(({ command, mode }) => {
     base: command === 'build' ? '/pashumitra/static/app/' : '/',
     build: { outDir: '../backend/addons/pashumitra/static/app', emptyOutDir: true },
     // In development, calls to these paths go to Odoo, so the browser doesn't block them.
-    server: { proxy: { '/web': odoo, '/json': odoo, '/odoo': odoo } },
+    server: { proxy: { '/web': odoo, '/json': odoo, '/odoo': odoo, '/pashumitra/bill': odoo } }, // the last one is for invoice PDFs
   }
 })

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="sequence_appointment" model="ir.sequence">
+        <field name="name">Clinic Appointment</field>
+        <field name="code">pashu.appointment</field>
+        <field name="prefix">APT/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="sequence_boarding" model="ir.sequence">
+        <field name="name">Boarding Stay</field>
+        <field name="code">pashu.boarding</field>
+        <field name="prefix">STAY/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

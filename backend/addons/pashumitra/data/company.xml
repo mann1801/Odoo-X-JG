@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="company_clinic" model="res.company">
+        <field name="name">PashuMitra Pet Care</field>
+        <field name="currency_id" ref="base.INR"/>
+        <field name="country_id" ref="base.in"/>
+        <field name="state_id" ref="base.state_in_gj"/>
+        <field name="city">Ahmedabad</field>
+    </record>
+</odoo>

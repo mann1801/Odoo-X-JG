@@ -5,6 +5,8 @@
 | `backend/` | Our Odoo 20 Community modules, plus a Docker setup to run them |
 | `frontend/` | React app (Vite, JavaScript) |
 | `docs/design/` | Pictures of the screens we are building |
+| `docs/TABLES.md` | How the database tables are connected |
+| `docs/API.md` | The backend APIs, for React |
 
 Everyone must use **Odoo 20 Community**. You can run it with or without Docker. The module code is
 the same either way.

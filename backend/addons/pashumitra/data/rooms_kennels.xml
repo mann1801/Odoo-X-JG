@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="room_consultation_1" model="pashu.room">
+        <field name="name">Consultation 1</field>
+        <field name="kind">consultation</field>
+    </record>
+    <record id="room_consultation_2" model="pashu.room">
+        <field name="name">Consultation 2</field>
+        <field name="kind">consultation</field>
+    </record>
+    <record id="room_grooming" model="pashu.room">
+        <field name="name">Grooming Bay</field>
+        <field name="kind">grooming</field>
+    </record>
+    <record id="kennel_d1" model="pashu.kennel">
+        <field name="name">D1</field>
+        <field name="species">dog</field>
+    </record>
+    <record id="kennel_d2" model="pashu.kennel">
+        <field name="name">D2</field>
+        <field name="species">dog</field>
+    </record>
+    <record id="kennel_d3" model="pashu.kennel">
+        <field name="name">D3</field>
+        <field name="species">dog</field>
+    </record>
+    <record id="kennel_d4" model="pashu.kennel">
+        <field name="name">D4</field>
+        <field name="species">dog</field>
+    </record>
+    <record id="kennel_d5" model="pashu.kennel">
+        <field name="name">D5</field>
+        <field name="species">dog</field>
+    </record>
+    <record id="kennel_d6" model="pashu.kennel">
+        <field name="name">D6</field>
+        <field name="species">dog</field>
+    </record>
+    <record id="kennel_d7" model="pashu.kennel">
+        <field name="name">D7</field>
+        <field name="species">dog</field>
+    </record>
+    <record id="kennel_d8" model="pashu.kennel">
+        <field name="name">D8</field>
+        <field name="species">dog</field>
+    </record>
+    <record id="kennel_c1" model="pashu.kennel">
+        <field name="name">C1</field>
+        <field name="species">cat</field>
+    </record>
+    <record id="kennel_c2" model="pashu.kennel">
+        <field name="name">C2</field>
+        <field name="species">cat</field>
+    </record>
+    <record id="kennel_c3" model="pashu.kennel">
+        <field name="name">C3</field>
+        <field name="species">cat</field>
+    </record>
+    <record id="kennel_c4" model="pashu.kennel">
+        <field name="name">C4</field>
+        <field name="species">cat</field>
+    </record>
+</odoo>

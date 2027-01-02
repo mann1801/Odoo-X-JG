@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="boarding_view_form" model="ir.ui.view">
+        <field name="name">pashu.boarding.form</field>
+        <field name="model">pashu.boarding</field>
+        <field name="arch" type="xml">
+            <form string="Boarding Stay">
+                <header>
+                    <button name="action_check_in" type="object" string="Check In" class="btn-primary" invisible="not id or state != 'booked'"/>
+                    <button name="action_check_out" type="object" string="Check Out" class="btn-primary" invisible="state != 'checked_in'"/>
+                    <button name="action_bill" type="object" string="Bill" invisible="not id or state == 'cancelled'" groups="pashumitra.group_front_desk"/>
+                    <button name="action_cancel" type="object" string="Cancel" invisible="not id or state != 'booked'"/>
+                    <button name="action_rebook" type="object" string="Book Again" invisible="state != 'cancelled'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="booked,checked_in,checked_out"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group string="Pet">
+                            <field name="pet_id"/>
+                            <field name="species"/>
+                            <field name="owner_id"/>
+                            <field name="owner_phone" widget="phone"/>
+                            <field name="diet"/>
+                            <field name="medication"/>
+                            <field name="medication_time" widget="float_time" invisible="not medication"/>
+                        </group>
+                        <group string="Stay">
+                            <field name="check_in"/>
+                            <field name="check_out"/>
+                            <field name="nights"/>
+                            <field name="kennel_id" options="{'no_create': True}"/>
+                            <field name="task_progress" widget="progressbar"/>
+                            <field name="lead_id" groups="sales_team.group_sale_salesman" invisible="not lead_id"/>
+                            <field name="sale_order_id" groups="sales_team.group_sale_salesman" invisible="not sale_order_id"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Care Checklist" name="care">
+                            <field name="task_ids" readonly="1">
+                                <list decoration-muted="done_at">
+                                    <field name="due_at"/>
+                                    <field name="name"/>
+                                    <field name="kind" widget="badge"/>
+                                    <field name="done_at"/>
+                                    <field name="done_by_id"/>
+                                    <button name="action_done" type="object" string="Done" icon="fa-check" invisible="done_at" groups="pashumitra.group_caretaker"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="boarding_view_list" model="ir.ui.view">
+        <field name="name">pashu.boarding.list</field>
+        <field name="model">pashu.boarding</field>
+        <field name="arch" type="xml">
+            <list string="Boarding Stays" decoration-muted="state == 'cancelled'">
+                <field name="name" optional="hide"/>
+                <field name="pet_id"/>
+                <field name="owner_id"/>
+                <field name="kennel_id"/>
+                <field name="check_in"/>
+                <field name="check_out"/>
+                <field name="nights" sum="Nights"/>
+                <field name="task_progress" widget="progressbar"/>
+                <field name="state" widget="badge" decoration-info="state == 'booked'" decoration-warning="state == 'checked_in'" decoration-success="state == 'checked_out'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="boarding_view_calendar" model="ir.ui.view">
+        <field name="name">pashu.boarding.calendar</field>
+        <field name="model">pashu.boarding</field>
+        <field name="arch" type="xml">
+            <calendar string="Boarding Stays" date_start="check_in" date_stop="check_out" color="kennel_id" mode="month" quick_create="0" event_open_popup="1">
+                <field name="kennel_id" filters="1"/>
+                <field name="owner_id"/>
+                <field name="state"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="boarding_view_search" model="ir.ui.view">
+        <field name="name">pashu.boarding.search</field>
+        <field name="model">pashu.boarding</field>
+        <field name="arch" type="xml">
+            <search string="Boarding Stays">
+                <field name="pet_id"/>
+                <field name="owner_id"/>
+                <field name="kennel_id"/>
+                <filter string="Staying Now" name="staying" domain="[('state', '=', 'checked_in')]"/>
+                <filter string="Booked" name="booked" domain="[('state', '=', 'booked')]"/>
+                <filter string="Check-in Date" name="date" date="check_in"/>
+                <group>
+                    <filter string="Kennel" name="group_kennel" context="{'group_by': 'kennel_id'}"/>
+                    <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="boarding_action" model="ir.actions.act_window">
+        <field name="name">Boarding Stays</field>
+        <field name="res_model">pashu.boarding</field>
+        <field name="view_mode">list,calendar,form</field>
+    </record>
+
+    <record id="care_task_view_form" model="ir.ui.view">
+        <field name="name">pashu.care.task.form</field>
+        <field name="model">pashu.care.task</field>
+        <field name="arch" type="xml">
+            <form string="Care Task" create="0">
+                <header>
+                    <button name="action_done" type="object" string="Done" class="btn-primary" invisible="done_at" groups="pashumitra.group_caretaker"/>
+                    <button name="action_undo" type="object" string="Undo" invisible="not done_at" groups="pashumitra.group_caretaker"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name" readonly="1"/>
+                            <field name="pet_id"/>
+                            <field name="kennel_id"/>
+                            <field name="boarding_id" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="due_at" readonly="1"/>
+                            <field name="done_at"/>
+                            <field name="done_by_id"/>
+                        </group>
+                    </group>
+                    <field name="kind" invisible="1"/>
+                    <field name="photo" widget="image" invisible="kind != 'photo'"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="care_task_view_list" model="ir.ui.view">
+        <field name="name">pashu.care.task.list</field>
+        <field name="model">pashu.care.task</field>
+        <field name="arch" type="xml">
+            <list string="Care Tasks" create="0" decoration-muted="done_at">
+                <field name="due_at"/>
+                <field name="pet_id"/>
+                <field name="kennel_id"/>
+                <field name="name"/>
+                <field name="kind" widget="badge"/>
+                <field name="done_at"/>
+                <field name="done_by_id"/>
+                <button name="action_done" type="object" string="Done" icon="fa-check" invisible="done_at" groups="pashumitra.group_caretaker"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="care_task_view_search" model="ir.ui.view">
+        <field name="name">pashu.care.task.search</field>
+        <field name="model">pashu.care.task</field>
+        <field name="arch" type="xml">
+            <search string="Care Tasks">
+                <field name="boarding_id"/>
+                <field name="name"/>
+                <filter string="To Do" name="todo" domain="[('done_at', '=', False)]"/>
+                <separator/>
+                <filter string="Today" name="today" domain="[('due_at', '&gt;=', 'today'), ('due_at', '&lt;', 'today +1d')]"/>
+                <group>
+                    <filter string="Stay" name="group_boarding" context="{'group_by': 'boarding_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="care_task_action" model="ir.actions.act_window">
+        <field name="name">Care Tasks</field>
+        <field name="res_model">pashu.care.task</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_todo': 1, 'search_default_today': 1}</field>
+    </record>
+</odoo>

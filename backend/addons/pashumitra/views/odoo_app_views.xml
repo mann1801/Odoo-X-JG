@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Our fields on Odoo's own screens -->
+    <record id="crm_lead_view_form" model="ir.ui.view">
+        <field name="name">crm.lead.form.pashumitra</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Pet" name="pet">
+                    <group>
+                        <group>
+                            <field name="enquiry_source"/>
+                            <field name="clinic_service_id" options="{'no_create': True}"/>
+                            <field name="pet_id" groups="pashumitra.group_staff"/>
+                            <field name="pet_name"/>
+                            <field name="pet_species"/>
+                        </group>
+                        <group>
+                            <field name="pet_breed"/>
+                            <field name="pet_birth_date"/>
+                            <field name="pet_weight_kg"/>
+                            <field name="pet_allergies"/>
+                            <field name="pet_temperament"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="enquiry_view_list" model="ir.ui.view">
+        <field name="name">crm.lead.list.enquiry</field>
+        <field name="model">crm.lead</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <list string="Enquiries">
+                <field name="create_date"/>
+                <field name="name" string="Enquiry"/>
+                <field name="contact_name" string="Caller"/>
+                <field name="phone" widget="phone"/>
+                <field name="pet_name"/>
+                <field name="pet_species"/>
+                <field name="enquiry_source"/>
+                <field name="clinic_service_id"/>
+                <field name="stage_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="res_partner_view_form" model="ir.ui.view">
+        <field name="name">res.partner.form.pashumitra</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_view_pets" type="object" class="oe_stat_button" icon="fa-paw" groups="pashumitra.group_staff">
+                    <field name="pet_count" widget="statinfo" string="Pets"/>
+                </button>
+            </div>
+        </field>
+    </record>
+
+    <record id="hr_employee_view_form" model="ir.ui.view">
+        <field name="name">hr.employee.form.pashumitra</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='work']" position="inside">
+                <field name="clinic_role"/>
+                <field name="is_senior" invisible="clinic_role != 'groomer'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="staff_view_list" model="ir.ui.view">
+        <field name="name">hr.employee.list.clinic</field>
+        <field name="model">hr.employee</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <list string="Clinic Staff"><field name="name"/><field name="clinic_role"/><field name="is_senior"/></list>
+        </field>
+    </record>
+
+    <record id="product_template_view_form" model="ir.ui.view">
+        <field name="name">product.template.form.pashumitra</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='general_information']" position="after">
+                <page string="Clinic" name="clinic">
+                    <group>
+                        <group>
+                            <field name="clinic_type"/>
+                            <field name="duration_min" invisible="clinic_type not in ('consultation', 'grooming')"/>
+                        </group>
+                        <group string="Vaccine Schedule" invisible="clinic_type != 'vaccine'">
+                            <field name="vaccine_species"/>
+                            <field name="series_doses"/>
+                            <field name="series_gap_days"/>
+                            <field name="booster_days"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_view_list" model="ir.ui.view">
+        <field name="name">product.template.list.clinic</field>
+        <field name="model">product.template</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <list string="Services and Products">
+                <field name="name"/>
+                <field name="clinic_type"/>
+                <field name="duration_min"/>
+                <field name="list_price" string="Price Before GST"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="enquiry_action" model="ir.actions.act_window">
+        <field name="name">Enquiries</field>
+        <field name="res_model">crm.lead</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('enquiry_view_list')}),
+            Command.create({'view_mode': 'kanban', 'view_id': ref('crm.crm_case_kanban_view_leads')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('crm.crm_lead_view_form')})]"/>
+        <!-- Leaves out ordinary sales leads, including Odoo's own sample ones -->
+        <field name="domain">[('enquiry_source', '!=', False)]</field>
+        <field name="context">{'default_type': 'opportunity', 'default_enquiry_source': 'call'}</field>
+    </record>
+    <record id="owner_action" model="ir.actions.act_window">
+        <field name="name">Owners</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="domain">[('pet_ids', '!=', False)]</field>
+    </record>
+    <record id="staff_action" model="ir.actions.act_window">
+        <field name="name">Clinic Staff</field>
+        <field name="res_model">hr.employee</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="staff_view_list"/>
+        <field name="domain">[('clinic_role', '!=', False)]</field>
+    </record>
+    <record id="product_action" model="ir.actions.act_window">
+        <field name="name">Services and Products</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="product_view_list"/>
+        <field name="domain">[('clinic_type', '!=', False)]</field>
+    </record>
+</odoo>
