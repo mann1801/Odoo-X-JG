@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="visit_view_form" model="ir.ui.view">
+        <field name="name">pashu.visit.form</field>
+        <field name="model">pashu.visit</field>
+        <field name="arch" type="xml">
+            <form string="Vet Visit">
+                <sheet>
+                    <div class="alert alert-warning" role="alert" invisible="not allergies">
+                        Allergic to: <field name="allergies" class="oe_inline"/>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="appointment_id" options="{'no_create': True}"/>
+                            <field name="pet_id" readonly="appointment_id" force_save="1"/>
+                            <field name="owner_id"/>
+                        </group>
+                        <group>
+                            <field name="visited_at"/>
+                            <field name="vet_id" options="{'no_create': True}"/>
+                            <field name="weight_kg"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="symptoms" placeholder="What the owner noticed"/>
+                        <field name="diagnosis"/>
+                        <field name="notes"/>
+                    </group>
+                    <notebook>
+                        <page string="Medicines" name="medicines">
+                            <field name="prescription_ids">
+                                <list editable="bottom">
+                                    <field name="product_id" options="{'no_create': True}"/>
+                                    <field name="dosage" placeholder="e.g. 1 tablet twice a day for 5 days"/>
+                                    <field name="quantity"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Vaccinations" name="vaccinations">
+                            <field name="vaccination_ids" context="{'default_pet_id': pet_id}">
+                                <list editable="bottom">
+                                    <field name="pet_id" column_invisible="1"/>
+                                    <field name="product_id" options="{'no_create': True}"/>
+                                    <field name="given_on"/>
+                                    <field name="dose_no"/>
+                                    <field name="next_due_on"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="visit_view_list" model="ir.ui.view">
+        <field name="name">pashu.visit.list</field>
+        <field name="model">pashu.visit</field>
+        <field name="arch" type="xml">
+            <list string="Vet Visits">
+                <field name="visited_at"/>
+                <field name="pet_id"/>
+                <field name="owner_id"/>
+                <field name="vet_id"/>
+                <field name="diagnosis"/>
+                <field name="weight_kg" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="visit_view_search" model="ir.ui.view">
+        <field name="name">pashu.visit.search</field>
+        <field name="model">pashu.visit</field>
+        <field name="arch" type="xml">
+            <search string="Vet Visits">
+                <field name="pet_id"/>
+                <field name="owner_id"/>
+                <field name="diagnosis"/>
+                <field name="vet_id"/>
+                <filter string="Date" name="date" date="visited_at"/>
+                <group>
+                    <filter string="Vet" name="group_vet" context="{'group_by': 'vet_id'}"/>
+                    <filter string="Pet" name="group_pet" context="{'group_by': 'pet_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="visit_action" model="ir.actions.act_window">
+        <field name="name">Vet Visits</field>
+        <field name="res_model">pashu.visit</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

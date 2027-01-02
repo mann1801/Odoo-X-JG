@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sale_order_view_form" model="ir.ui.view">
+        <field name="name">sale.order.form.clinic</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="bill_state" invisible="1"/>
+                <button name="action_confirm_bill" type="object" string="Confirm Bill" class="btn-primary"
+                    invisible="bill_state not in ('draft', 'advance_paid')" groups="pashumitra.group_front_desk"
+                    confirm="This creates the GST invoice and takes the items out of stock. Go on?"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="bill_view_list" model="ir.ui.view">
+        <field name="name">sale.order.list.clinic</field>
+        <field name="model">sale.order</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <list string="Bills">
+                <field name="name" string="Number"/>
+                <field name="date_order" string="Date"/>
+                <field name="partner_id" string="Owner"/>
+                <field name="amount_untaxed" sum="Total"/>
+                <field name="amount_tax" string="GST" sum="Total"/>
+                <field name="amount_total" sum="Total" decoration-bf="1"/>
+                <field name="bill_state" string="Status" widget="badge" decoration-success="bill_state == 'paid'"
+                    decoration-warning="bill_state == 'to_pay'" decoration-info="bill_state in ('draft', 'advance_paid')"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="bill_action" model="ir.actions.act_window">
+        <field name="name">Bills</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('bill_view_list')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('sale.view_order_form')})]"/>
+        <field name="domain" eval="[('company_id', '=', ref('company_clinic'))]"/>
+    </record>
+</odoo>

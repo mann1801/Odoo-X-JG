@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Medicine batches and a month of bills, from models/sample_data.py -->
+    <function model="pashu.sample.data" name="_load"/>
+</odoo>

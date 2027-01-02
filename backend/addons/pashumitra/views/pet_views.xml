@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pet_view_form" model="ir.ui.view">
+        <field name="name">pashu.pet.form</field>
+        <field name="model">pashu.pet</field>
+        <field name="arch" type="xml">
+            <form string="Pet">
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_appointments" type="object" class="oe_stat_button" icon="fa-calendar">
+                            <field name="appointment_count" widget="statinfo" string="Appointments"/>
+                        </button>
+                        <button name="action_view_visits" type="object" class="oe_stat_button" icon="fa-stethoscope"
+                            groups="pashumitra.group_vet,pashumitra.group_front_desk">
+                            <field name="visit_count" widget="statinfo" string="Vet Visits"/>
+                        </button>
+                        <button name="action_view_boardings" type="object" class="oe_stat_button" icon="fa-home">
+                            <field name="boarding_count" widget="statinfo" string="Stays"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <field name="image_1920" widget="image" class="oe_avatar" options="{'preview_image': 'image_128'}"/>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="e.g. Bruno"/></h1>
+                        <field name="has_wellness_plan" invisible="1"/>
+                        <span class="badge text-bg-success" invisible="not has_wellness_plan">Wellness Plan</span>
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="not allergies">
+                        Allergic to: <field name="allergies" readonly="1" class="oe_inline"/>
+                    </div>
+                    <group>
+                        <group string="Pet">
+                            <field name="species"/>
+                            <field name="breed"/>
+                            <field name="birth_date"/>
+                            <field name="age"/>
+                            <field name="weight_kg"/>
+                            <field name="temperament"/>
+                            <field name="allergies"/>
+                        </group>
+                        <group string="Owner and Care">
+                            <field name="owner_id"/>
+                            <field name="owner_phone" widget="phone"/>
+                            <field name="usual_vet_id"/>
+                            <field name="wellness_start"/>
+                            <field name="wellness_end"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Vaccinations" name="vaccinations">
+                            <field name="vaccination_ids" readonly="1">
+                                <list decoration-danger="due_status == 'overdue' and is_latest" decoration-warning="due_status == 'due_soon' and is_latest">
+                                    <field name="product_id"/>
+                                    <field name="dose_no"/>
+                                    <field name="given_on"/>
+                                    <field name="next_due_on"/>
+                                    <field name="is_latest" column_invisible="1"/>
+                                    <field name="due_status" widget="badge" invisible="not is_latest"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Vet Visits" name="visits" groups="pashumitra.group_vet,pashumitra.group_front_desk">
+                            <field name="visit_ids" readonly="1">
+                                <list>
+                                    <field name="visited_at"/>
+                                    <field name="vet_id"/>
+                                    <field name="diagnosis"/>
+                                    <field name="weight_kg"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="pet_view_list" model="ir.ui.view">
+        <field name="name">pashu.pet.list</field>
+        <field name="model">pashu.pet</field>
+        <field name="arch" type="xml">
+            <list string="Pets">
+                <field name="name"/>
+                <field name="species"/>
+                <field name="breed"/>
+                <field name="age"/>
+                <field name="owner_id"/>
+                <field name="owner_phone" widget="phone"/>
+                <field name="temperament" widget="badge" decoration-success="temperament == 'calm'"
+                    decoration-warning="temperament == 'anxious'" decoration-danger="temperament == 'reactive'"/>
+                <field name="allergies"/>
+                <field name="usual_vet_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="pet_view_kanban" model="ir.ui.view">
+        <field name="name">pashu.pet.kanban</field>
+        <field name="model">pashu.pet</field>
+        <field name="arch" type="xml">
+            <kanban>
+                <templates>
+                    <t t-name="card" class="flex-row">
+                        <aside class="o_kanban_aside_full">
+                            <field name="image_128" widget="image" options="{'img_class': 'object-fit-cover w-100 h-100'}" alt="Pet photo"/>
+                        </aside>
+                        <main class="ps-2">
+                            <field name="name" class="fw-bold fs-5"/>
+                            <span><field name="species"/> <field name="breed"/></span>
+                            <field name="owner_id"/>
+                            <span t-if="record.allergies.raw_value" class="text-danger">Allergic to: <field name="allergies"/></span>
+                        </main>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="pet_view_search" model="ir.ui.view">
+        <field name="name">pashu.pet.search</field>
+        <field name="model">pashu.pet</field>
+        <field name="arch" type="xml">
+            <search string="Pets">
+                <field name="name" filter_domain="['|', ('name', 'ilike', self), ('breed', 'ilike', self)]"/>
+                <field name="owner_id"/>
+                <field name="owner_phone"/>
+                <filter string="Dogs" name="dogs" domain="[('species', '=', 'dog')]"/>
+                <filter string="Cats" name="cats" domain="[('species', '=', 'cat')]"/>
+                <separator/>
+                <filter string="Anxious or Reactive" name="needs_senior" domain="[('temperament', '!=', 'calm')]"/>
+                <filter string="Archived" name="archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter string="Owner" name="group_owner" context="{'group_by': 'owner_id'}"/>
+                    <filter string="Species" name="group_species" context="{'group_by': 'species'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="pet_action" model="ir.actions.act_window">
+        <field name="name">Pets</field>
+        <field name="res_model">pashu.pet</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Add your first pet</p></field>
+    </record>
+</odoo>

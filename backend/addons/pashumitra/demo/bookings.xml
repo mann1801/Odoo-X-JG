@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Times are in UTC: 04:30 is 10:00 AM in India. Bookings are for next Monday. -->
+    <record id="enquiry_chiku" model="crm.lead">
+        <field name="name">Chiku: first vaccinations</field>
+        <field name="type">opportunity</field>
+        <field name="contact_name">Yash Solanki</field>
+        <field name="phone">+91 90000 00099</field>
+        <field name="enquiry_source">call</field>
+        <field name="pet_name">Chiku</field>
+        <field name="pet_species">dog</field>
+        <field name="pet_breed">Indie</field>
+        <field name="pet_birth_date" eval="datetime.today() + timedelta(days=-60)"/>
+        <field name="pet_weight_kg">3.2</field>
+        <field name="clinic_service_id" ref="service_consultation"/>
+    </record>
+    <record id="appointment_bruno_past" model="pashu.appointment">
+        <field name="pet_id" ref="pet_bruno"/>
+        <field name="service_id" ref="service_consultation"/>
+        <field name="staff_id" ref="staff_asha"/>
+        <field name="room_id" ref="room_consultation_1"/>
+        <field name="start" eval="(datetime.today() - timedelta(days=10)).strftime('%Y-%m-%d 04:30:00')"/>
+        <field name="reason">Itching</field>
+    </record>
+    <record id="visit_bruno" model="pashu.visit">
+        <field name="appointment_id" ref="appointment_bruno_past"/>
+        <field name="visited_at" eval="(datetime.today() - timedelta(days=10)).strftime('%Y-%m-%d 04:40:00')"/>
+        <field name="symptoms">Itching</field>
+        <field name="weight_kg">28.5</field>
+        <field name="diagnosis">Skin allergy</field>
+    </record>
+    <record id="prescription_bruno" model="pashu.prescription">
+        <field name="visit_id" ref="visit_bruno"/>
+        <field name="product_id" ref="product_antibiotic"/>
+        <field name="dosage">1 tablet twice a day for 5 days</field>
+        <field name="quantity">10</field>
+    </record>
+    <record id="vaccination_bruno" model="pashu.vaccination">
+        <field name="pet_id" ref="pet_bruno"/>
+        <field name="product_id" ref="product_rabies"/>
+        <field name="given_on" eval="datetime.today() + timedelta(days=-362)"/>
+    </record>
+    <record id="vaccination_goldie" model="pashu.vaccination">
+        <field name="pet_id" ref="pet_goldie"/>
+        <field name="product_id" ref="product_7in1"/>
+        <field name="given_on" eval="datetime.today() + timedelta(days=-16)"/>
+    </record>
+    <record id="vaccination_misty" model="pashu.vaccination">
+        <field name="pet_id" ref="pet_misty"/>
+        <field name="product_id" ref="product_rabies"/>
+        <field name="given_on" eval="datetime.today() + timedelta(days=-369)"/>
+    </record>
+    <record id="vaccination_rocky" model="pashu.vaccination">
+        <field name="pet_id" ref="pet_rocky"/>
+        <field name="product_id" ref="product_rabies"/>
+        <field name="given_on" eval="datetime.today() + timedelta(days=-360)"/>
+    </record>
+    <record id="vaccination_luna" model="pashu.vaccination">
+        <field name="pet_id" ref="pet_luna"/>
+        <field name="product_id" ref="product_rabies"/>
+        <field name="given_on" eval="datetime.today() + timedelta(days=-90)"/>
+    </record>
+    <record id="appointment_bruno" model="pashu.appointment">
+        <field name="pet_id" ref="pet_bruno"/>
+        <field name="service_id" ref="service_consultation"/>
+        <field name="staff_id" ref="staff_asha"/>
+        <field name="room_id" ref="room_consultation_1"/>
+        <field name="start" eval="(datetime.today() + relativedelta(days=1, weekday=0)).strftime('%Y-%m-%d 04:30:00')"/>
+        <field name="reason">Annual check-up</field>
+    </record>
+    <record id="appointment_tiger" model="pashu.appointment">
+        <field name="pet_id" ref="pet_tiger"/>
+        <field name="service_id" ref="service_consultation"/>
+        <field name="staff_id" ref="staff_tara"/>
+        <field name="room_id" ref="room_consultation_2"/>
+        <field name="start" eval="(datetime.today() + relativedelta(days=1, weekday=0)).strftime('%Y-%m-%d 04:30:00')"/>
+        <field name="reason">Limping</field>
+    </record>
+    <record id="appointment_luna" model="pashu.appointment">
+        <field name="pet_id" ref="pet_luna"/>
+        <field name="service_id" ref="service_grooming"/>
+        <field name="staff_id" ref="staff_ravi"/>
+        <field name="room_id" ref="room_grooming"/>
+        <field name="start" eval="(datetime.today() + relativedelta(days=1, weekday=0)).strftime('%Y-%m-%d 05:30:00')"/>
+    </record>
+    <record id="appointment_rocky" model="pashu.appointment">
+        <field name="pet_id" ref="pet_rocky"/>
+        <field name="service_id" ref="service_grooming"/>
+        <field name="staff_id" ref="staff_meena"/>
+        <field name="room_id" ref="room_grooming"/>
+        <field name="start" eval="(datetime.today() + relativedelta(days=1, weekday=0)).strftime('%Y-%m-%d 06:30:00')"/>
+    </record>
+    <record id="boarding_snoopy" model="pashu.boarding">
+        <field name="pet_id" ref="pet_snoopy"/>
+        <field name="kennel_id" ref="kennel_d1"/>
+        <field name="check_in" eval="datetime.today() + timedelta(days=0)"/>
+        <field name="check_out" eval="datetime.today() + timedelta(days=3)"/>
+        <field name="diet">Boiled rice, no dairy</field>
+        <field name="medication">Antibiotic 250mg, 1 tablet</field>
+        <field name="state">checked_in</field>
+    </record>
+    <record id="boarding_goldie" model="pashu.boarding">
+        <field name="pet_id" ref="pet_goldie"/>
+        <field name="kennel_id" ref="kennel_d2"/>
+        <field name="check_in" eval="datetime.today() + timedelta(days=6)"/>
+        <field name="check_out" eval="datetime.today() + timedelta(days=9)"/>
+    </record>
+
+    <!-- Dr. Kabir is away, and Ravi is sick with a booking that someone else must take. -->
+    <record id="leave_kabir" model="hr.leave">
+        <field name="name">Planned leave</field>
+        <field name="employee_id" ref="staff_kabir"/>
+        <field name="work_entry_type_id" ref="hr_work_entry.generic_work_entry_type_sick_leave"/>
+        <field name="request_date_from" eval="(datetime.today() + relativedelta(days=1, weekday=0)).date()"/>
+        <field name="request_date_to" eval="(datetime.today() + relativedelta(days=1, weekday=0)).date()"/>
+    </record>
+    <function model="hr.leave" name="action_approve">
+        <value eval="[ref('leave_kabir')]"/>
+    </function>
+    <record id="leave_ravi" model="hr.leave">
+        <field name="name">Sick</field>
+        <field name="employee_id" ref="staff_ravi"/>
+        <field name="work_entry_type_id" ref="hr_work_entry.generic_work_entry_type_sick_leave"/>
+        <field name="request_date_from" eval="(datetime.today() + relativedelta(days=1, weekday=0)).date()"/>
+        <field name="request_date_to" eval="(datetime.today() + relativedelta(days=1, weekday=0)).date()"/>
+    </record>
+    <function model="hr.leave" name="action_approve">
+        <value eval="[ref('leave_ravi')]"/>
+    </function>
+</odoo>

@@ -20,3 +20,19 @@ class PashuMitra(Controller):
             ('Content-Type', 'text/html; charset=utf-8'),
             ('Cache-Control', 'no-store'),  # a new build shows after a refresh
         ])
+
+    @route('/pashumitra/bill/<int:bill_id>.pdf', type='http', auth='user', methods=['GET'])
+    def bill_pdf(self, bill_id):
+        """The GST invoice of a confirmed bill. The front desk can't open Odoo's accounts, so they get it here."""
+        bill = request.env['sale.order'].browse(bill_id).exists()
+        if not bill:
+            return request.not_found()
+        invoice = bill._get_bill()._get_final_invoices()[:1]
+        if not invoice:
+            return request.not_found()
+        pdf, _kind = request.env['ir.actions.report'].sudo()._render_qweb_pdf('account.account_invoices', invoice.ids)
+        name = invoice.name.replace('/', '-')
+        return request.make_response(pdf, [
+            ('Content-Type', 'application/pdf'),
+            ('Content-Disposition', f'inline; filename="{name}.pdf"'),
+        ])
